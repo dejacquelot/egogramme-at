@@ -8,6 +8,7 @@ const PUBLIC_LINKS = [
   { to: "/orientation", label: "🧭 Orientation" },
   { to: "/duo", label: "👩‍❤️‍👨 Couple" },
   { to: "/apel", label: "🏛️ Bureau d'association" },
+  { to: "/equipe", label: "👥👥 Equipe" },
   { to: "/scout", label: "Scouts" },
 ] as const;
 

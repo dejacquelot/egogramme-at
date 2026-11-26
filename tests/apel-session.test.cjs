@@ -5,7 +5,7 @@ const { test } = require("node:test");
 const ts = require("typescript");
 
 // Only these pure domain modules are transpiled; no browser or server code runs.
-const allowed = new Set(["apel-session.ts", "scout-session.ts", "scout-results.ts", "egogram-scoring.ts", "question-mapping.ts"]);
+const allowed = new Set(["apel-session.ts", "scout-session.ts", "scout-results.ts", "egogram-scoring.ts", "question-mapping.ts", "equipe-workshop.ts", "ego-states.ts"]);
 require.extensions[".ts"] = (module, filename) => {
   assert.ok(allowed.has(path.basename(filename)), `Unexpected module: ${filename}`);
   const { outputText } = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
@@ -26,6 +26,38 @@ const {
 const { QUESTION_MAPPING } = require("../src/lib/question-mapping.ts");
 const {newScoutSession, scoutChiefs, scoutSessionSchema} = require("../src/lib/scout-session.ts");
 const {scoutResults, chiefMean} = require("../src/lib/scout-results.ts");
+const {newEquipeSession, buildEquipePrompt, EQUIPE_STORAGE_KEY} = require("../src/lib/equipe-workshop.ts");
+
+test("professional workshop starts with three selected members and supports additions and recovery", () => {
+  let s = newEquipeSession();
+  assert.equal(s.members.length, 3);
+  assert.equal(s.members.filter(m => m.present).length, 3);
+  assert.notEqual(EQUIPE_STORAGE_KEY, require("../src/lib/apel-session.ts").APEL_STORAGE_KEY);
+  s.members.push({...newApelMember("Développeur", "added"), present:true});
+  s.members[2].present = false;
+  s.members.forEach(m => { m.name = m.id; });
+  s.consent = true;
+  s.step = "test";
+  for (let i = 0; i < 60; i++) {
+    s.members.filter(m => m.present).forEach(m => { m.answers[i] = true; });
+    s = nextApelQuestion(s);
+    if (s.step === "pause") s = continueApelPause(s);
+  }
+  assert.equal(s.step, "reports");
+  assert.deepEqual(apelSessionSchema.parse(JSON.parse(JSON.stringify(s))), s);
+  const members = s.members.filter(m => m.present);
+  assert.equal(apelAverage(members).A, 10);
+  for (const mode of ["individual", "collective"]) {
+    const body = apelAnalysisSchema.parse({mode, workshop:"equipe", consent:true, members:mode === "individual" ? members.slice(0,1) : members});
+    const prompt = buildEquipePrompt(mode, body.members);
+    assert.match(prompt.system, /équipe de travail/);
+    assert.match(prompt.system, /pas un diagnostic/);
+    assert.doesNotMatch(prompt.system, /Tu es psychiatre/);
+    assert.match(prompt.user, /Parent Nourricier/);
+    assert.match(prompt.user, mode === "individual" ? /Pistes de développement et coaching/ : /Points de vigilance individuels/);
+    assert.ok(!prompt.user.includes(s.members[2].name));
+  }
+});
 
 test("admin scout scores require opt-in and completion and exclude absentees and report text", () => {
   const s = newScoutSession();

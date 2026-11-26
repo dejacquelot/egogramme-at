@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { apelAnalysisSchema, apelScores } from "@/lib/apel-session";
 import { buildIndividualPrompt, buildTeamPrompt } from "@/lib/analysis-prompts";
 import { streamGeminiText } from "@/lib/gemini-stream.server";
+import { buildEquipePrompt } from "@/lib/equipe-workshop";
 
 export const Route = createFileRoute("/api/analysis/apel-stream")({
   server: {
@@ -9,6 +10,14 @@ export const Route = createFileRoute("/api/analysis/apel-stream")({
       POST: async ({ request }) => {
         try {
           const body = apelAnalysisSchema.parse(await request.json());
+          if (body.workshop === "equipe") {
+            const prompt = buildEquipePrompt(body.mode, body.members);
+            return await streamGeminiText(prompt.system, prompt.user, {
+              completionMarker: body.mode === "individual"
+                ? "Pistes de développement et coaching"
+                : "Points de vigilance individuels",
+            });
+          }
           const members = body.members.map((m) => ({
             name: `${m.name} (${m.role})`,
             scores: apelScores(m.answers),

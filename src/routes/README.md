@@ -22,6 +22,21 @@ is `src/routes/__root.tsx`.
 
 ## Atelier APEL
 
+### Atelier professionnel
+
+`/equipe/` réutilise le parcours partagé : trois membres cochés au départ,
+fonctions modifiables, ajout de membres jusqu'à six, 60 questions standard
+et pauses toutes les dix questions. Le calcul des scores est inchangé.
+Les débriefs individuels et collectif et leurs PDF concernent la coopération
+au travail, sans diagnostic ou évaluation RH. Le prompt professionnel dédié
+ne reprend pas les consignes cliniques des autres parcours.
+
+La séance reprend depuis `egogramme_equipe_v1`, sans écriture dans les séances
+APEL, les résultats scouts ou Mon Espace. Les événements de ce parcours ne
+sont pas attribués aux compteurs APEL/scouts. Les données des présents sont
+transmises au service IA uniquement lors de la génération consentie.
+La photo du sommet est fournie et choisie par l'utilisateur.
+
 Le tableau « Téléchargements de rapports » de `/stats` utilise la migration
 `20261119160000_report_downloads.sql`. Chaque export PDF ou PNG déclenché par
 l'utilisateur compte une fois, y compris les clics sur les fichiers déjà stockés.

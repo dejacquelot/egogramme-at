@@ -150,7 +150,7 @@ export function continueApelPause(s: ApelSession): ApelSession {
 export const apelAnalysisSchema = z
   .object({
     mode: z.enum(["individual", "collective"]),
-    workshop: z.enum(["apel", "scout"]).default("apel"),
+    workshop: z.enum(["apel", "scout", "equipe"]).default("apel"),
     consent: z.literal(true),
     members: z
       .array(

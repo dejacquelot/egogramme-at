@@ -40,6 +40,7 @@ function Confidentialite() {
 
           <section>
             <h2 className="text-lg font-semibold text-slate-800">2. Données collectées</h2>
+            <p><strong>Parcours Équipe</strong> : les prénoms, fonctions, réponses et rapports sont sauvegardés dans ce navigateur jusqu'à l'effacement de la séance. Ils sont visibles sur l'appareil partagé. La génération consentie transmet les prénoms, fonctions et réponses des présents à notre serveur, qui calcule les scores transmis à Google Gemini pour rédiger les débriefs. Aucun résultat n'est ajouté aux séances APEL, aux résultats scouts ou à Mon Espace. Les PDF téléchargés doivent être supprimés séparément. Ce parcours est un support volontaire de dialogue, pas un outil d'évaluation RH.</p>
             <p>Pour une séance scoute, le groupe peut autoriser séparément l’enregistrement de la date, des prénoms, des rôles et des six scores individuels. L’administrateur peut alors consulter ces résultats et la moyenne des chefs présents, hors parents. Cet enregistrement facultatif ne comprend ni les réponses détaillées ni les rapports IA. Effacer la séance du navigateur ne supprime pas les résultats déjà transmis.</p>
             <p>Nous collectons les données suivantes uniquement lorsque vous créez un compte :</p>
             <ul className="list-disc pl-6 space-y-1">

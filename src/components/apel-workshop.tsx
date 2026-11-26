@@ -5,6 +5,7 @@ import { QUESTION_VARIANTS } from "@/lib/question-variants";
 import { streamAnalysis } from "@/lib/stream-client";
 import { trackPage } from "@/lib/track-page";
 import { trackDownload } from "@/lib/report-downloads";
+import { EQUIPE_STORAGE_KEY, EQUIPE_DISCUSSIONS, newEquipeSession } from "@/lib/equipe-workshop";
 import { SCOUT_MAX, SCOUT_STORAGE_KEY, newScoutSession, scoutChiefs, scoutSessionSchema } from "@/lib/scout-session";
 import {
   APEL_BLOCK,
@@ -65,12 +66,13 @@ function saveSession(session: ApelSession): void {
   }).catch(() => {});
 }
 
-export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
-  const initial = scout ? newScoutSession : newApelSession;
-  const storageKey = scout ? SCOUT_STORAGE_KEY : APEL_STORAGE_KEY;
+export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolean; equipe?: boolean } = {}) {
+  const initial = equipe ? newEquipeSession : scout ? newScoutSession : newApelSession;
+  const storageKey = equipe ? EQUIPE_STORAGE_KEY : scout ? SCOUT_STORAGE_KEY : APEL_STORAGE_KEY;
+  const workshop = equipe ? "equipe" : scout ? "scout" : "apel";
   const schema = scout ? scoutSessionSchema : apelSessionSchema;
   const limit = scout ? SCOUT_MAX : APEL_MAX_MEMBERS;
-  const questions = scout ? QUESTION_VARIANTS.scouts : QUESTION_VARIANTS.ape;
+  const questions = equipe ? QUESTION_VARIANTS.default : scout ? QUESTION_VARIANTS.scouts : QUESTION_VARIANTS.ape;
   const [s, setS] = useState<ApelSession>(initial);
   const current = useRef(s);
   const busy = useRef(false);
@@ -93,8 +95,8 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
   }
 
   useEffect(() => {
-    trackPage(scout ? "scout" : "apel", "visit");
-  }, [scout]);
+    if (!equipe) trackPage(scout ? "scout" : "apel", "visit");
+  }, [scout, equipe]);
 
   useEffect(() => {
     try {
@@ -158,7 +160,7 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
       return;
     }
     setError("");
-    trackPage(scout ? "scout" : "apel", "start");
+    if (!equipe) trackPage(scout ? "scout" : "apel", "start");
     update({
       ...s,
       step: "test",
@@ -208,7 +210,7 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
           "/api/analysis/apel-stream",
           {
             mode: "individual",
-            workshop: scout ? "scout" : "apel",
+            workshop,
             consent: true,
             members: [{ name: member.name, role: member.role, answers: member.answers }],
           },
@@ -228,7 +230,7 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
           "/api/analysis/apel-stream",
           {
             mode: "collective",
-            workshop: scout ? "scout" : "apel",
+            workshop,
             consent: true,
             members: collectiveMembers
               .map((m) => ({ name: m.name, role: m.role, answers: m.answers })),
@@ -237,9 +239,9 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
         );
         if (!text.trim()) throw new Error("Le rapport collectif est vide. Réessayez.");
         update({ ...current.current, collective: text });
-        trackPage(scout ? "scout" : "apel", "report");
+        if (!equipe) trackPage(scout ? "scout" : "apel", "report");
       }
-      if (!scout) saveSession(current.current);
+      if (!scout && !equipe) saveSession(current.current);
     } catch (e) {
       console.error("APEL report generation failed", e);
       setError(
@@ -262,7 +264,7 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
     try {
       if (tab === "collective" && s.collective) {
         await downloadTeamReportPdf({
-          teamName: scout ? "Chefs présents de la maîtrise" : "Membres présents du bureau APEL",
+          teamName: equipe ? "Membres présents de l'équipe" : scout ? "Chefs présents de la maîtrise" : "Membres présents du bureau APEL",
           average: apelAverage(collectiveMembers),
           members: collectiveMembers.map((m) => ({
             name: displayName(m),
@@ -281,7 +283,7 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
       } else {
         throw new Error("Ce rapport n'est pas encore disponible.");
       }
-      void trackDownload(scout ? "scout" : "apel", "pdf");
+      if (!equipe) void trackDownload(scout ? "scout" : "apel", "pdf");
     } catch (e) {
       console.error("APEL PDF failed", e);
       setPdfError(e instanceof Error ? e.message : "Téléchargement impossible. Réessayez.");
@@ -292,7 +294,7 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
 
   async function shareLink() {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/${scout ? "scout/" : "apel"}`);
+      await navigator.clipboard.writeText(`${window.location.origin}/${workshop}/`);
       setCopied(true);
     } catch (e) {
       console.error("APEL link copy failed", e);
@@ -311,10 +313,10 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
     <div className="apel">
       <header className="apel-header">
         <div>
-          <span className="apel-brand">{scout ? "Notre maîtrise scoute" : "Notre bureau APEL"}</span>
-          <p>{scout ? "Le carnet d’équipe des chefs et des parents" : "Un moment pour votre bureau APEL"}</p>
+          <span className="apel-brand">{equipe ? "Notre équipe" : scout ? "Notre maîtrise scoute" : "Notre bureau APEL"}</span>
+          <p>{equipe ? "Un moment pour mieux travailler ensemble" : scout ? "Le carnet d’équipe des chefs et des parents" : "Un moment pour votre bureau APEL"}</p>
         </div>
-        {!scout && <img src="/apel-logo.png" alt="APEL" width={95} height={68} />}
+        {!scout && !equipe && <img src="/apel-logo.png" alt="APEL" width={95} height={68} />}
       </header>
       <nav className="apel-stages" aria-label="Progression de la séance">
         <ol>
@@ -346,19 +348,19 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
                 <div className="apel-hero">
                   <div className="apel-hero-text">
                     <h1 ref={titleRef} tabIndex={-1}>
-                      {scout ? "Entre amis au camp, comment fait-on équipe ?" : "Écouter, partager, décider : mieux fonctionner ensemble"}
+                      {equipe ? "Faire équipe, c'est apprendre à mieux se comprendre" : scout ? "Entre amis au camp, comment fait-on équipe ?" : "Écouter, partager, décider : mieux fonctionner ensemble"}
                     </h1>
                     <p>
-                      {scout ? "Vous avez déjà encadré des sorties ensemble. Pour préparer la prochaine, prenez un moment avec les parents : comment prenez-vous une décision, demandez-vous du renfort ou passez-vous le relais ?" : "Vous donnez de votre temps pour l'école. Ce questionnaire, fait ensemble sur un seul écran, éclaire la façon dont chacun contribue au bureau."}
+                      {equipe ? "Prenez un temps entre collègues pour explorer vos façons de communiquer, de décider et de coopérer. Sur un seul écran, chacun répond pour lui-même avant d'échanger et de découvrir un débrief professionnel." : scout ? "Vous avez déjà encadré des sorties ensemble. Pour préparer la prochaine, prenez un moment avec les parents : comment prenez-vous une décision, demandez-vous du renfort ou passez-vous le relais ?" : "Vous donnez de votre temps pour l'école. Ce questionnaire, fait ensemble sur un seul écran, éclaire la façon dont chacun contribue au bureau."}
                     </p>
                     <ul className="apel-facts">
                       <li>2 à {limit} membres</li>
                       <li>60 questions, avec des pauses</li>
-                      <li>{scout ? "Une synthèse entre chefs" : "Aucun prénom conservé"}</li>
+                      <li>{equipe ? "Un débrief pour chaque membre et l'équipe" : scout ? "Une synthèse entre chefs" : "Aucun prénom conservé"}</li>
                     </ul>
                   </div>
                   <figure className="apel-photo">
-                    {scout ? <img src="/scout-camp-1400.jpg" srcSet="/scout-camp-760.jpg 760w, /scout-camp-1400.jpg 1400w" sizes="(max-width: 720px) 92vw, 540px" width={1400} height={939} style={{height:"auto", aspectRatio:"auto"}} alt="Quatre scouts discutent autour d’une carte et d’un carnet devant les tentes du camp." /> : <>
+                    {equipe ? <img src="/equipe-sommet.jpg" width={1500} height={1000} style={{height:"auto", aspectRatio:"auto"}} alt="Trois personnes encordées célèbrent ensemble leur arrivée au sommet au coucher du soleil." /> : scout ? <img src="/scout-camp-1400.jpg" srcSet="/scout-camp-760.jpg 760w, /scout-camp-1400.jpg 1400w" sizes="(max-width: 720px) 92vw, 540px" width={1400} height={939} style={{height:"auto", aspectRatio:"auto"}} alt="Quatre scouts discutent autour d’une carte et d’un carnet devant les tentes du camp." /> : <>
                     <img
                       src="/apel-bureau.jpg"
                       srcSet="/apel-bureau-760.jpg 760w, /apel-bureau.jpg 1400w"
@@ -388,7 +390,7 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
                 </div>
                 <div className="apel-layout">
                   <section className="apel-sheet">
-                    <h2>{scout ? "Les chefs et les parents présents" : "Votre bureau, aujourd'hui"}</h2>
+                    <h2>{equipe ? "Votre équipe, aujourd'hui" : scout ? "Les chefs et les parents présents" : "Votre bureau, aujourd'hui"}</h2>
                     <p>Seuls les membres cochés participent au questionnaire.</p>
                     <div className="apel-roster">
                       {s.members.map((m, i) => (
@@ -396,13 +398,13 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
                           <input
                             type="checkbox"
                             id={`present-${m.id}`}
-                            aria-label={scout ? `Présence du participant ${i + 1}` : undefined}
+                            aria-label={scout || equipe ? `Présence du participant ${i + 1}` : undefined}
                             checked={m.present}
                             onChange={(e) => changeMember(m.id, { present: e.target.checked })}
                           />
                           {scout ? (
                             <select aria-label={`Rôle du participant ${i + 1}`} value={m.role} onChange={(e) => changeMember(m.id, {role:e.target.value})}><option>Chef</option><option>Parent</option></select>
-                          ) : i < 6 ? (
+                          ) : !equipe && i < 6 ? (
                             <label htmlFor={`present-${m.id}`}>{m.role}</label>
                           ) : (
                             <input
@@ -445,7 +447,7 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
                           members: [
                             ...s.members,
                             {
-                              ...newApelMember(scout ? "Chef" : "Autre membre", crypto.randomUUID()),
+                              ...newApelMember(equipe ? "Membre de l'équipe" : scout ? "Chef" : "Autre membre", crypto.randomUUID()),
                               present: true,
                             },
                           ],
@@ -515,6 +517,7 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
                       Sur cet écran partagé, les participants peuvent voir les rapports personnels.
                       Ils ne sont ni envoyés automatiquement ni ajoutés à Mon Espace.
                     </p>
+                    {equipe && <p className="apel-note">La participation est volontaire. Ce support de dialogue ne doit pas servir au recrutement, au classement ou à l'évaluation professionnelle. Les réponses et rapports restent dans ce navigateur jusqu'à l'effacement de la séance ; aucun résultat n'est ajouté aux séances APEL ou à l'administration.</p>}
                   </aside>
                 </div>
               </>
@@ -664,8 +667,8 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
                   );
                 })}
                 <div className="apel-discussion">
-                  <h2>{scout ? "Autour du feu" : "Une question pour votre bureau"}</h2>
-                  <p>{(scout ? SCOUT_DISCUSSIONS : DISCUSSIONS)[Math.floor(s.cur / APEL_BLOCK)]}</p>
+                  <h2>{equipe ? "Une question pour votre équipe" : scout ? "Autour du feu" : "Une question pour votre bureau"}</h2>
+                  <p>{(equipe ? EQUIPE_DISCUSSIONS : scout ? SCOUT_DISCUSSIONS : DISCUSSIONS)[Math.floor(s.cur / APEL_BLOCK)]}</p>
                 </div>
                 <div className="apel-actions">
                   <button
@@ -685,7 +688,7 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
               <section className="apel-narrow">
                 <div className="apel-intro">
                   <h1 ref={titleRef} tabIndex={-1}>
-                    {scout ? "Votre maîtrise, autrement" : "Votre bureau, autrement"}
+                    {equipe ? "Votre équipe, autrement" : scout ? "Votre maîtrise, autrement" : "Votre bureau, autrement"}
                   </h1>
                   <p>
                     Les 60 questions sont terminées. Ce regard porte uniquement sur{" "}
@@ -739,7 +742,7 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
                         disabled={!s.collective}
                         onClick={() => setTab("collective")}
                       >
-                        {scout ? "Notre maîtrise" : "Notre bureau"}
+                        {equipe ? "Notre équipe" : scout ? "Notre maîtrise" : "Notre bureau"}
                       </button>
                       {present.map((m) => (
                         <button
@@ -779,14 +782,14 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
                   </>
                 )}
                 <div className="apel-discussion">
-                  <h2>{scout ? "Partager cet atelier avec une autre maîtrise" : "Un moment à proposer à un autre bureau ?"}</h2>
+                  <h2>{equipe ? "Partager cet atelier avec une autre équipe" : scout ? "Partager cet atelier avec une autre maîtrise" : "Un moment à proposer à un autre bureau ?"}</h2>
                   <p>Partagez le parcours, sans vos réponses ni vos rapports.</p>
                   <button
                     type="button"
                     className="apel-btn secondary"
                     onClick={() => void shareLink()}
                   >
-                    {copied ? "Lien copié" : scout ? "Copier le lien du parcours scout" : "Copier le lien du test APEL"}
+                    {copied ? "Lien copié" : equipe ? "Copier le lien du test en équipe" : scout ? "Copier le lien du parcours scout" : "Copier le lien du test APEL"}
                   </button>
                 </div>
               </section>
@@ -806,7 +809,7 @@ export function ApelWorkshop({ scout = false }: { scout?: boolean } = {}) {
       </main>
       <footer className="apel-footer">
         Un support de dialogue, pas un diagnostic ni une évaluation des compétences. Page
-        indépendante, {scout ? "sans affiliation officielle à un mouvement scout." : "sans affiliation officielle à l'APEL."}{" "}
+        indépendante, {equipe ? "pour les équipes de travail, sans usage d'évaluation RH." : scout ? "sans affiliation officielle à un mouvement scout." : "sans affiliation officielle à l'APEL."}{" "}
         <a href="/confidentialite">Confidentialité</a>
       </footer>
     </div>
