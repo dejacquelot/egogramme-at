@@ -1,4 +1,6 @@
 import logoUrl from "@/assets/team-performance-logo.png";
+import { findUsageReport, usageDownload } from "./usage-client";
+import type { ReportContext } from "./usage-schema";
 import { parsePaeBlock, type PaeInstance } from "@/lib/pae";
 import { expandEgoStateAbbreviations } from "@/lib/ego-states";
 import { cleanLatex, isDiagramLine, parseExchanges, readDiagram } from "@/lib/report-cleanup";
@@ -912,6 +914,7 @@ export type IndividualReportInput = {
   date: string;
   scores: ReportScores;
   analysis: string;
+  reportKind?: "individual" | "notebook";
 };
 
 export async function renderIndividualReportPages(
@@ -978,11 +981,13 @@ function individualFileBase(name: string) {
 export async function downloadIndividualReportPdf(input: IndividualReportInput) {
   const pages = await renderIndividualReportPages(input);
   await canvasesToPdf(pages, individualFileBase(input.name));
+  void usageDownload(input.analysis, input.reportKind ?? "individual", "pdf");
 }
 
 export async function downloadIndividualReportImage(input: IndividualReportInput) {
   const pages = await renderIndividualReportPages(input);
   canvasesToImage(pages, individualFileBase(input.name));
+  void usageDownload(input.analysis, input.reportKind ?? "individual", "png");
 }
 
 function fileBase(teamName: string) {
@@ -1014,6 +1019,7 @@ export async function downloadTeamReportPdf(input: TeamReportInput) {
     pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, pw, ph);
   });
   pdf.save(`${fileBase(input.teamName)}.pdf`);
+  void usageDownload(input.analysis, "collective", "pdf");
 }
 
 export async function downloadAgreementsPdf(input: {
@@ -1049,6 +1055,7 @@ export async function downloadTeamReportImage(input: TeamReportInput) {
   ctx.fillRect(0, 0, out.width, out.height);
   pages.forEach((c, i) => ctx.drawImage(c, 0, i * (H * SCALE + gap)));
   triggerDownload(out.toDataURL("image/png"), `${fileBase(input.teamName)}.png`);
+  void usageDownload(input.analysis, "collective", "png");
 }
 
 // --- Persistence helpers: build the report as uploadable base64 blobs -------
@@ -1100,7 +1107,7 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
-export type EncodedReport = { base: string; pdfBase64: string; imageBase64: string };
+export type EncodedReport = { base: string; pdfBase64: string; imageBase64: string; telemetry: ReportContext };
 
 export async function buildIndividualReportUploads(
   input: IndividualReportInput,
@@ -1114,7 +1121,7 @@ export async function buildIndividualReportUploads(
     blobToBase64(pdf),
     blobToBase64(image),
   ]);
-  return { base: individualFileBase(input.name), pdfBase64, imageBase64 };
+  return { base: individualFileBase(input.name), pdfBase64, imageBase64, telemetry: await findUsageReport(input.analysis, "individual") };
 }
 
 export async function buildTeamReportUploads(
@@ -1129,5 +1136,5 @@ export async function buildTeamReportUploads(
     blobToBase64(pdf),
     blobToBase64(image),
   ]);
-  return { base: fileBase(input.teamName), pdfBase64, imageBase64 };
+  return { base: fileBase(input.teamName), pdfBase64, imageBase64, telemetry: await findUsageReport(input.analysis, "collective") };
 }

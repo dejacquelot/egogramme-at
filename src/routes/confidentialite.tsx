@@ -18,7 +18,7 @@ function Confidentialite() {
       <main className="mx-auto max-w-3xl px-4 py-10">
         <h1 className="text-2xl font-bold mb-6 text-slate-900">Politique de confidentialité</h1>
         <p className="text-xs text-muted-foreground mb-8">
-          Dernière mise à jour : 14 novembre 2026
+          Dernière mise à jour : 27 novembre 2026
         </p>
 
         <div className="prose prose-sm max-w-none text-slate-700 space-y-6">
@@ -76,15 +76,23 @@ function Confidentialite() {
               d'information sensible.
             </p>
             <p className="mt-2">
-              <strong>Statistiques Orientation</strong> : nous enregistrons les ouvertures de page,
-              démarrages, blocs de 10 questions terminés, ouvertures du volet parent, présence
-              d'une action avec une échéance, téléchargements PDF déclenchés et résultats des
-              demandes IA (réussite ou échec, durée). Seuls des identifiants aléatoires de parcours,
-              d'événement et de demande, des dates, des numéros de blocs et des durées sont conservés
-              dans Supabase. Aucun nom, adresse IP, empreinte de navigateur, score, réponse,
-              métier proposé ou texte du carnet n'est enregistré avec ces statistiques.
-              Les détails sont accessibles uniquement à l'administrateur connecté.
-              Le signal « Ne pas me suivre » du navigateur désactive ce suivi.
+              <strong>Statistiques facultatives des six parcours</strong> : après votre accord
+              via les préférences statistiques, nous enregistrons les pages consultées sous une
+              catégorie normalisée, les démarrages et reprises de séances, le nombre de participants,
+              les blocs de dix questions terminés, les fins de test, les demandes IA et leur issue
+              et durée, les exports PDF/PNG, le type et l'origine du rapport. Des identifiants
+              aléatoires relient les événements, sessions, séances, tentatives et rapports.
+              Aucun nom, réponse, score, texte, adresse IP, empreinte de navigateur ou paramètre
+              d'URL n'est enregistré dans ces événements. Les comptes administrateurs et essais
+              locaux sont séparés, sans conserver leur identifiant de compte.
+              Les événements sont accessibles uniquement à l'administration et supprimés
+              quotidiennement lorsqu'ils ont plus de 90 jours.
+              Les identifiants locaux expirent après 90 jours ; la session de navigation expire
+              après 30 minutes d'inactivité. Le choix reste modifiable dans « Préférences statistiques »
+              en bas de page. Refuser ou retirer l'accord arrête la collecte et efface ses identifiants
+              locaux, sans supprimer immédiatement les événements déjà transmis, qui expirent
+              selon la même durée. Le signal « Ne pas me suivre » désactive la collecte.
+              Aucun refus ne bloque le test, les rapports ou les téléchargements.
             </p>
           </section>
 

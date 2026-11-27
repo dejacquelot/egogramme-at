@@ -37,7 +37,47 @@ sont pas attribués aux compteurs APEL/scouts. Les données des présents sont
 transmises au service IA uniquement lors de la génération consentie.
 La photo du sommet est fournie et choisie par l'utilisateur.
 
-Le tableau « Téléchargements de rapports » de `/stats` utilise la migration
+## Statistiques unifiées (v2)
+
+Appliquer `20261127140000_usage_v2.sql` dans Supabase **avant** la publication.
+Cette migration crée les tables privées `usage_events` / `usage_config` et
+une tâche pg_cron de suppression quotidienne des événements de plus de 90 jours.
+L'activation de pg_cron nécessite les droits administrateur PostgreSQL ; un échec
+annule toute la transaction. Vérifier la présence de `usage-v2-retention` dans
+`cron.job`, puis tester ingestion et lecture avec la population interne.
+
+`/stats` suit les six parcours via `/api/public/usage`, après accord facultatif
+et hors DNT. Les événements sont validés strictement, horodatés au serveur et
+dédupliqués par UUID (réessai avec le même UUID). Aucune IP, URL complète,
+réponse, score, nom ou texte n'entre dans ces événements. Toutes les pages
+sont normalisées ; les paramètres d'URL ne sont jamais conservés.
+Une navigation correspond à un onglet, avec expiration après 30 minutes.
+Une séance est indépendante de la navigation et persiste pour la reprise.
+Une reprise héritée ne crée pas rétroactivement de départ, bloc ou fin de test.
+Les six parcours suivent les 60 réponses indépendamment de la demande IA.
+Les cohortes mûres ont sept jours complets d'observation ; les récentes sont
+séparées. Les bornes serveur sont communes aux données et comparaisons.
+
+Les exports explicites seuls sont comptés (PDF/PNG), pas les rendus pour upload.
+Un clic de fichier hébergé ne prouve pas sa sauvegarde sur disque.
+Origine, type et lieu d'export sont distincts. Les nouveaux fichiers hébergés
+portent une identité aléatoire de rapport dans leur chemin, sans texte analytique.
+Les rapports historiques sans identité restent inconnus ; ils ne gonflent pas
+le compteur de rapports distincts identifiés. L'empreinte du texte servant
+à retrouver une identité reste exclusivement dans le navigateur.
+L'administration est reconnue au serveur ; les essais localhost sont signalés
+par le client. Les données client ne constituent pas une preuve anti-fraude.
+
+`/api/admin/usage` et `/api/stats` exigent un compte administrateur confirmé.
+La pagination a une limite explicite, jamais remplacée par zéro.
+Le refus, les blocages réseau et les onglets fermés créent des trous de mesure :
+les statistiques décrivent les actions observées, pas tous les visiteurs réels.
+Les anciennes routes de collecte renvoient 410 ; l'historique est consultable
+séparément et ne s'additionne pas au modèle unifié.
+
+### Ancien historique
+
+Le tableau historique « Téléchargements de rapports » utilisait la migration
 `20261119160000_report_downloads.sql`. Chaque export PDF ou PNG déclenché par
 l'utilisateur compte une fois, y compris les clics sur les fichiers déjà stockés.
 Le téléchargement est attribué à la page d'origine (y compris Mon espace ou

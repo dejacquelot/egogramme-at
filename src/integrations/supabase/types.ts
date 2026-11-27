@@ -1,3 +1,5 @@
+import type { UsageEvent, UsageRow } from "../../lib/usage-schema";
+
 export type Json =
   | string
   | number
@@ -14,6 +16,18 @@ export type Database = {
   }
   public: {
     Tables: {
+      usage_config: {
+        Row: { id: boolean; activated_at: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      usage_events: {
+        Row: UsageRow
+        Insert: UsageEvent & { audience: string }
+        Update: never
+        Relationships: []
+      }
       report_downloads: {
         Row: { id: string; created_at: string; source: string; format: string }
         Insert: { id: string; source: string; format: string }

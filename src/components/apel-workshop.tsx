@@ -3,8 +3,7 @@ import { MarkdownText } from "@/components/markdown-text";
 import { ScoutResultSave } from "@/components/scout-result-save";
 import { QUESTION_VARIANTS } from "@/lib/question-variants";
 import { streamAnalysis } from "@/lib/stream-client";
-import { trackPage } from "@/lib/track-page";
-import { trackDownload } from "@/lib/report-downloads";
+import { usageProgress, usageReset, usageRestore } from "@/lib/usage-client";
 import { EQUIPE_STORAGE_KEY, EQUIPE_DISCUSSIONS, newEquipeSession } from "@/lib/equipe-workshop";
 import { SCOUT_MAX, SCOUT_STORAGE_KEY, newScoutSession, scoutChiefs, scoutSessionSchema } from "@/lib/scout-session";
 import {
@@ -95,16 +94,17 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
   }
 
   useEffect(() => {
-    if (!equipe) trackPage(scout ? "scout" : "apel", "visit");
-  }, [scout, equipe]);
-
-  useEffect(() => {
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) {
         const parsed = schema.parse(JSON.parse(raw));
+        const answered = ["reports", "agreements"].includes(parsed.step) ? 60
+          : parsed.step === "pause" ? parsed.cur + 1 : parsed.cur;
+        usageRestore(workshop, answered, true);
         current.current = parsed;
         setS(parsed);
+      } else {
+        usageReset(workshop);
       }
     } catch (e) {
       console.error("APEL session recovery failed", e);
@@ -160,7 +160,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
       return;
     }
     setError("");
-    if (!equipe) trackPage(scout ? "scout" : "apel", "start");
+    usageProgress(workshop, 0, present.length);
     update({
       ...s,
       step: "test",
@@ -190,6 +190,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
     setError("");
     setPdfError("");
     setTab("collective");
+    usageReset(workshop);
     update(initial());
   }
 
@@ -239,7 +240,6 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
         );
         if (!text.trim()) throw new Error("Le rapport collectif est vide. Réessayez.");
         update({ ...current.current, collective: text });
-        if (!equipe) trackPage(scout ? "scout" : "apel", "report");
       }
       if (!scout && !equipe) saveSession(current.current);
     } catch (e) {
@@ -283,7 +283,6 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
       } else {
         throw new Error("Ce rapport n'est pas encore disponible.");
       }
-      if (!equipe) void trackDownload(scout ? "scout" : "apel", "pdf");
     } catch (e) {
       console.error("APEL PDF failed", e);
       setPdfError(e instanceof Error ? e.message : "Téléchargement impossible. Réessayez.");
@@ -619,7 +618,12 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                     type="button"
                     className="apel-btn"
                     disabled={!allAnswered}
-                    onClick={() => update(nextApelQuestion(s))}
+                    onClick={() => {
+                      const next = nextApelQuestion(s);
+                      usageRestore(workshop, s.cur);
+                      usageProgress(workshop, s.cur + 1, present.length);
+                      update(next);
+                    }}
                   >
                     {(s.cur + 1) % APEL_BLOCK === 0
                       ? "Découvrir nos réponses →"

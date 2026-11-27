@@ -46,7 +46,9 @@ export const EMPTY_STATS: StatsPayload = {
 };
 
 export async function loadStats(): Promise<StatsPayload> {
-  const res = await fetch("/api/stats", { cache: "no-store" });
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data } = await supabase.auth.getSession();
+  const res = await fetch("/api/stats", { cache: "no-store", headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } });
   let body: any = null;
   try {
     body = await res.json();

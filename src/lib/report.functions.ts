@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { reportContextSchema } from "./usage-schema";
 
 const storeSchema = z.object({
   kind: z.enum(["individual", "team"]),
@@ -7,6 +8,7 @@ const storeSchema = z.object({
   base: z.string().trim().min(1).max(200),
   pdfBase64: z.string().min(1),
   imageBase64: z.string().min(1),
+  telemetry: reportContextSchema.optional(),
 });
 
 /**
@@ -23,7 +25,10 @@ export const storeReportFiles = createServerFn({ method: "POST" })
     const pdfBytes = Buffer.from(data.pdfBase64, "base64");
     const imageBytes = Buffer.from(data.imageBase64, "base64");
 
-    const folder = data.kind === "team" ? "team" : "individual";
+    const root = data.kind === "team" ? "team" : "individual";
+    const t = data.telemetry;
+    const folder = t?.report_id
+      ? `${root}/v2-${t.origin}-${t.report_kind}-${t.report_id}${t.journey_id ? `/j-${t.journey_id}` : ""}` : root;
     const stamp = Date.now();
     const pdfPath = `${folder}/${data.refId}/${data.base}-${stamp}.pdf`;
     const imagePath = `${folder}/${data.refId}/${data.base}-${stamp}.png`;

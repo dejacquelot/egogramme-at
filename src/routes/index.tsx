@@ -14,7 +14,7 @@ import {
   type CatKey,
 } from "@/lib/team-report";
 import { storeReportFiles } from "@/lib/report.functions";
-import { trackDownload } from "@/lib/report-downloads";
+import { usageProgress, usageReset, usageRestore, usageStoredDownload } from "@/lib/usage-client";
 import { supabase } from "@/integrations/supabase/client";
 import { completeInvitation, linkResultToUser } from "@/lib/invitation.functions";
 import { NavBar } from "@/components/nav-bar";
@@ -149,10 +149,13 @@ function Index() {
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(ANSWERS_STORAGE_KEY);
+      if (!raw) usageReset("solo");
       if (raw) {
         const parsed: unknown = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length === 60) {
-          setAnswers(parsed.map((v) => (typeof v === "boolean" ? v : undefined)));
+          const restored = parsed.map((v) => (typeof v === "boolean" ? v : undefined));
+          usageRestore("solo", restored.findIndex(v => v === undefined) < 0 ? 60 : restored.findIndex(v => v === undefined), true);
+          setAnswers(restored);
         }
       }
     } catch {
@@ -205,6 +208,7 @@ function Index() {
       const merged =
         remote && countAnswered(remote) > countAnswered(local) ? remote : local;
       setAnswers(merged);
+      usageRestore("solo", merged.findIndex(v => v === undefined) < 0 ? 60 : merged.findIndex(v => v === undefined), true);
       setProgressSynced(true);
 
       // Écriture immédiate : garantit qu'une ligne existe pour ce compte même si
@@ -226,7 +230,10 @@ function Index() {
     if (!user || reloading) return;
     setReloading(true);
     const remote = await progressApi.get(user.id);
-    if (remote) setAnswers(remote);
+    if (remote) {
+      usageRestore("solo", remote.findIndex(v => v === undefined) < 0 ? 60 : remote.findIndex(v => v === undefined), true);
+      setAnswers(remote);
+    }
     setReloading(false);
   };
 
@@ -239,17 +246,13 @@ function Index() {
     return () => clearTimeout(timer);
   }, [answers, user, progressSynced]);
 
-  // Track a unique visit once per session
-  useEffect(() => {
-    fetch("/api/public/track", { method: "POST" }).catch(() => {});
-  }, []);
-
   const setAnswer = (index: number, value: boolean) => {
-    setAnswers((prev) => {
-      const next = [...prev];
+      const next = [...answers];
+      const prefix = (list: (boolean | undefined)[]) => list.findIndex(v => v === undefined) < 0 ? 60 : list.findIndex(v => v === undefined);
+      usageRestore("solo", prefix(answers));
       next[index] = next[index] === value ? undefined : value;
-      return next;
-    });
+      if (next[index] !== undefined) usageProgress("solo", prefix(next));
+      setAnswers(next);
   };
 
   const scores = useMemo(() => {
@@ -272,8 +275,8 @@ function Index() {
   const answeredCount = answers.filter((a) => a !== undefined).length;
   const total = Object.values(scores).reduce((a, b) => a + b, 0);
 
-  const reset = () => setAnswers(Array(60).fill(undefined));
-  const checkAll = () => setAnswers(Array(60).fill(true));
+  const reset = () => { usageReset("solo"); setAnswers(Array(60).fill(undefined)); };
+  const checkAll = () => { usageProgress("solo", 60); setAnswers(Array(60).fill(true)); };
 
   const maxScore = Math.max(...Object.values(scores), 1);
 
@@ -332,6 +335,7 @@ function Index() {
     setInviteContext(null);
     setInvToken(token);
     setRelayMode(true);
+    usageReset("solo");
     setAnswers(Array(60).fill(undefined));
     setResultId(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -985,7 +989,6 @@ function ResultSection({
       };
       if (kind === "pdf") await downloadIndividualReportPdf(input);
       else await downloadIndividualReportImage(input);
-      void trackDownload("solo", kind === "pdf" ? "pdf" : "png");
     } catch {
       setError("Téléchargement impossible. Réessayez.");
     } finally {
@@ -1121,12 +1124,12 @@ function ResultSection({
             {indivUrls ? (
               <>
                 <Button asChild>
-                  <a href={indivUrls.pdfUrl} onClick={() => void trackDownload("solo", "pdf")} target="_blank" rel="noopener noreferrer" download>
+                  <a href={indivUrls.pdfUrl} onClick={() => usageStoredDownload(indivUrls.pdfUrl, "individual", "pdf")} target="_blank" rel="noopener noreferrer" download>
                     Télécharger le rapport PDF
                   </a>
                 </Button>
                 <Button asChild variant="outline">
-                  <a href={indivUrls.imageUrl} onClick={() => void trackDownload("solo", "png")} target="_blank" rel="noopener noreferrer" download>
+                  <a href={indivUrls.imageUrl} onClick={() => usageStoredDownload(indivUrls.imageUrl, "individual", "png")} target="_blank" rel="noopener noreferrer" download>
                     Télécharger en image
                   </a>
                 </Button>

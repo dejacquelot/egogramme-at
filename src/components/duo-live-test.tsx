@@ -6,10 +6,9 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { MarkdownText } from "@/components/markdown-text";
 import { streamAnalysis } from "@/lib/stream-client";
-import { trackPage } from "@/lib/track-page";
+import { usageProgress, usageRestore, usageReset } from "@/lib/usage-client";
 import { completeInvitation } from "@/lib/invitation.functions";
 import { downloadIndividualReportPdf, downloadTeamReportPdf, type CatKey } from "@/lib/team-report";
-import { trackDownload } from "@/lib/report-downloads";
 
 const STORAGE_KEY = "egogramme_duo_live";
 const BLOCK_SIZE = 10;
@@ -94,7 +93,10 @@ export function DuoLiveTest({
   const started = useRef(false);
 
   useEffect(() => {
-    setS(loadState());
+    const restored = loadState();
+    if (restored.step === "names" && restored.cur === 0) usageReset("duo");
+    usageRestore("duo", restored.cur, true);
+    setS(restored);
     setLoaded(true);
   }, []);
 
@@ -134,6 +136,8 @@ export function DuoLiveTest({
 
   const goNext = () => {
     const nextCur = s.cur + 1;
+    usageRestore("duo", s.cur);
+    usageProgress("duo", nextCur, 2);
     if (nextCur >= TOTAL) {
       patch({ cur: nextCur, step: "reports", pausedAt: nextCur });
     } else if (nextCur % BLOCK_SIZE === 0) {
@@ -150,13 +154,14 @@ export function DuoLiveTest({
 
   const startTest = () => {
     if (!s.nameA.trim() || !s.nameB.trim()) return;
-    trackPage("duo", "start");
+    usageProgress("duo", 0, 2);
     patch({ step: "test", nameA: s.nameA.trim(), nameB: s.nameB.trim() });
   };
 
   const restart = () => {
     if (!window.confirm("Recommencer à zéro ? Les réponses de cette session seront effacées.")) return;
     started.current = false;
+    usageReset("duo");
     setS(emptyState());
     setError(null);
   };
@@ -240,6 +245,7 @@ export function DuoLiveTest({
             questionVariant,
           },
           setPartial,
+          { origin: "duo", kind: "individual" },
         );
         if (!text) throw new Error(`Rapport vide pour ${name}.`);
         commit({ reports: { ...cur.reports, [who]: text } });
@@ -254,6 +260,7 @@ export function DuoLiveTest({
           "/api/analysis/team-stream",
           { ids: [cur.ids.a, cur.ids.b] },
           setPartial,
+          { origin: "duo", kind: "collective" },
         );
         if (!text) throw new Error("Rapport à deux vide.");
         await fetch("/api/public/duo-report", {
@@ -262,7 +269,6 @@ export function DuoLiveTest({
           body: JSON.stringify({ resultIdA: cur.ids.a, resultIdB: cur.ids.b, analysis: text }),
         }).catch(() => {});
         commit({ reports: { ...cur.reports, duo: text } });
-        trackPage("duo", "report");
       }
       setCurrentTask(null);
       setPartial("");
@@ -361,7 +367,6 @@ export function DuoLiveTest({
           analysis,
         });
       }
-      void trackDownload("duo", "pdf");
     } catch {
       setError("Téléchargement impossible. Réessayez.");
     } finally {

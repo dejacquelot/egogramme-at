@@ -111,30 +111,21 @@ test("AI failures exclude pending requests and optional non-use; median uses mat
   assert.equal(aggregateOrientation([], since, until).aiFailureRate, null);
 });
 
-test("public endpoint validates and inserts idempotently without changing the original timestamp", async () => {
-  const rows = new Map();
+test("retired public endpoint cannot add legacy events", async () => {
+  let writes = 0;
   const handler = route("public\\track-orientation.ts", {
     from: (name) => {
-      assert.equal(name, "orientation_events");
-      return { upsert: async (row, options) => {
-        assert.equal(options.ignoreDuplicates, true);
-        if (!rows.has(row.id)) rows.set(row.id, row);
-        return { error: null };
-      } };
+      writes++;
+      throw new Error(`Unexpected legacy access: ${name}`);
     },
   }).POST;
   const body = createOrientationEvent(journey, "pdf_downloaded");
   const post = (value) => handler({ request: new Request("https://example.test/api/public/track-orientation", {
     method: "POST", body: JSON.stringify(value),
   }) });
-  assert.equal((await post({ ...body, notes: "Do not store" })).status, 400);
-  assert.equal(rows.size, 0);
-  assert.equal((await post(body)).status, 200);
-  assert.equal((await post(body)).status, 200);
-  assert.equal(rows.size, 1);
-  assert.equal((await post(createOrientationEvent(journey, "pdf_downloaded"))).status, 200);
-  assert.equal(rows.size, 2);
-  assert.equal([...rows.values()].some((row) => "created_at" in row), false);
+  assert.equal((await post({ ...body, notes: "Do not store" })).status, 410);
+  assert.equal((await post(body)).status, 410);
+  assert.equal(writes, 0);
 });
 
 test("admin endpoint denies unauthenticated and non-admin access before reading events", async () => {
