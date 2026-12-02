@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { isAdminEmail } from "@/lib/admin-config";
 import { NavBar } from "@/components/nav-bar";
@@ -8,7 +8,6 @@ import { UsageCharts } from "@/components/usage-charts";
 import { usageLabels } from "@/lib/usage-schema";
 import type { UsagePayload } from "@/lib/usage-aggregate";
 
-const Legacy = lazy(() => import("@/components/legacy-statistics"));
 export const Route = createFileRoute("/stats")({
   head: () => ({
     meta: [
@@ -76,7 +75,6 @@ function Statistics() {
   const [auth, setAuth] = useState<"loading" | "admin" | "denied">("loading");
   const [days, setDays] = useState("30");
   const [audience, setAudience] = useState("public");
-  const [tab, setTab] = useState("current");
   const [payload, setPayload] = useState<UsagePayload | null>(null);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -107,7 +105,7 @@ function Statistics() {
     };
   }, []);
   useEffect(() => {
-    if (auth !== "admin" || tab !== "current") return;
+    if (auth !== "admin") return;
     const abort = new AbortController();
     setPayload(null);
     setError("");
@@ -128,7 +126,7 @@ function Statistics() {
       }
     })();
     return () => abort.abort();
-  }, [auth, days, audience, tab, refresh]);
+  }, [auth, days, audience, refresh]);
   if (auth === "loading")
     return (
       <p className="p-8" role="status">
@@ -163,35 +161,8 @@ function Statistics() {
             Où les séances progressent-elles, et quels rapports sont réellement exportés ? Les
             chiffres décrivent les actions observées, pas leurs causes.
           </p>
-          <div className="flex flex-wrap gap-2" aria-label="Modèle statistique">
-            <Button
-              variant={tab === "current" ? "default" : "outline"}
-              onClick={() => setTab("current")}
-            >
-              Parcours unifiés
-            </Button>
-            <Button
-              variant={tab === "legacy" ? "default" : "outline"}
-              onClick={() => setTab("legacy")}
-            >
-              Ancien historique
-            </Button>
-          </div>
         </header>
-        {tab === "legacy" ? (
-          <section className="space-y-4">
-            <h2 className="text-xl font-semibold">Ancien modèle — non comparable</h2>
-            <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
-              Les anciens compteurs par IP et par jour ne sont ni des personnes uniques ni des
-              séances. Les résultats sauvegardés ne sont pas des fins de test. Aucun événement
-              manquant n'est reconstitué. Les données opérationnelles historiques peuvent encore
-              évoluer ; elles ne s'ajoutent jamais aux indicateurs unifiés.
-            </p>
-            <Suspense fallback={<p>Chargement de l'historique…</p>}>
-              <Legacy />
-            </Suspense>
-          </section>
-        ) : (
+        {(
           <>
             <div className="flex flex-wrap items-end gap-4">
               <label className="grid gap-1 text-sm">
@@ -267,7 +238,12 @@ function Statistics() {
                     </div>
                   ))}
                 </section>
-                <UsageCharts metrics={metrics} />
+                <UsageCharts
+                  key={`${payload.since}-${payload.until}-${audience}`}
+                  metrics={metrics}
+                  since={Date.parse(payload.since)}
+                  until={Date.parse(payload.until)}
+                />
                 <section className="space-y-3">
                   <h2 className="text-xl font-semibold">Les six parcours</h2>
                   <p className="text-sm text-slate-600">

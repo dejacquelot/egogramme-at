@@ -238,24 +238,34 @@ test("cohorts exclude immature starts, do not backfill resumes, and respect snap
   const previous = aggregateUsage([start, done], since, until - 9 * DAY);
   assert.equal(previous.summary.completed, 0);
 });
-test("daily series buckets by Paris day and splits journeys", () => {
+test("timeline buckets by Paris day, hour and minute and splits journeys", () => {
+  const { bucketTimeline } = s.load("usage-timeline");
   const until = Date.parse("2026-12-02T12:00:00Z"),
     since = until - 7 * DAY;
   const lateParis = event("started", "2026-11-30T23:30:00Z", { origin: "duo" });
   const view = event("page_view", "2026-11-30T10:00:00Z", { page: "duo", origin: "duo" });
+  const view2 = event("page_view", "2026-11-30T10:00:40Z", {
+    page: "duo",
+    origin: "duo",
+    navigation_id: view.navigation_id,
+  });
   const pdf = event("download", "2026-11-30T10:05:00Z", { format: "pdf", origin: "solo" });
-  const stats = aggregateUsage([lateParis, view, pdf], since, until);
-  assert.equal(stats.daily.length, 8);
-  assert.equal(stats.daily[0].date, "2026-11-25");
-  assert.equal(stats.daily.at(-1).date, "2026-12-02");
-  const nov30 = stats.daily.find((d) => d.date === "2026-11-30").scopes;
-  const dec1 = stats.daily.find((d) => d.date === "2026-12-01").scopes;
-  assert.equal(nov30.duo.sessions, 1);
-  assert.equal(nov30.duo.starts, 0);
-  assert.equal(dec1.duo.starts, 1);
-  assert.equal(nov30.solo.downloads, 1);
-  assert.equal(nov30.all.downloads, 1);
+  const stats = aggregateUsage([lateParis, view, view2, pdf], since, until);
   assert.equal(stats.summary.downloads, 1);
+  const days = bucketTimeline(stats.timeline, "all", since, until, "day");
+  assert.equal(days.length, 8);
+  const day = (iso) => days.find((d) => d.t === Date.parse(iso));
+  assert.equal(day("2026-11-29T23:00:00Z").sessions, 1);
+  assert.equal(day("2026-11-29T23:00:00Z").starts, 0);
+  assert.equal(day("2026-11-30T23:00:00Z").starts, 1);
+  const from = Date.parse("2026-11-30T09:58:00Z"),
+    to = Date.parse("2026-11-30T10:06:00Z");
+  const minutes = bucketTimeline(stats.timeline, "duo", from, to, "minute");
+  assert.equal(minutes.length, 8);
+  assert.equal(minutes[2].sessions, 1);
+  assert.equal(minutes[7].downloads, 0);
+  assert.equal(bucketTimeline(stats.timeline, "solo", from, to, "minute")[7].downloads, 1);
+  assert.equal(bucketTimeline(stats.timeline, "all", from, to, "hour")[1].sessions, 1);
 });
 test("AI correlates attempts and excludes outcomes beyond the snapshot", () => {
   const request = event("ai_requested", "2026-11-01T12:00:00Z", {
