@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ChartDatePicker } from "@/components/chart-date-picker";
 import {
   Bar,
   BarChart,
@@ -109,7 +110,8 @@ export function UsageCharts({
       applyRange(Math.min(drag.a, drag.b), Math.max(drag.a, drag.b) + UNIT_MS[unit]);
     setDrag(null);
   };
-  const source = scope === "all" ? metrics.summary : metrics.journeys.find((j) => j.origin === scope)!;
+  const source =
+    scope === "all" ? metrics.summary : metrics.journeys.find((j) => j.origin === scope)!;
   const funnel = series.map((s) => ({ step: s.name, value: source[s.key], color: s.color }));
   const comparison = metrics.journeys.map((j) => ({
     name: usageLabels[j.origin],
@@ -127,8 +129,8 @@ export function UsageCharts({
             Tendances et entonnoir
           </h2>
           <p className="text-sm text-slate-600">
-            Volumes observés (heure de Paris). Glissez sur les courbes pour zoomer, jusqu'à la
-            minute. Les chiffres détaillés restent dans les tableaux ci-dessous.
+            La sélection de dates modifie uniquement la courbe. Les autres graphiques et tableaux
+            conservent la période du tableau de bord.
           </p>
         </div>
         <label className="grid gap-1 text-sm">
@@ -149,57 +151,86 @@ export function UsageCharts({
       </div>
       <Panel
         title={`Évolution par ${unitLabels[unit]} — ${scopeLabel}`}
-        description={`Du ${fullFormat.format(range.from)} au ${fullFormat.format(range.to)}. Sessions, démarrages, fins de test, rapports IA et téléchargements.`}
+        description={`Du ${fullFormat.format(range.from)} au ${fullFormat.format(range.to - 1)} (heure de Paris).`}
       >
-        <div className="flex flex-wrap items-end gap-3 text-sm">
-          <label className="grid gap-1">
-            Début
-            <input
-              type="datetime-local"
-              step={60}
-              className="rounded border bg-white p-2"
-              min={toInput(since)}
-              max={toInput(until)}
-              value={toInput(range.from)}
-              onChange={(e) => e.target.value && applyRange(Date.parse(e.target.value), range.to)}
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {[false, true].map((multiple) => (
+            <ChartDatePicker
+              key={String(multiple)}
+              multiple={multiple}
+              since={since}
+              until={until}
+              {...range}
+              onSelect={(from, to) => {
+                setRange({ from, to });
+                setChoice("auto");
+              }}
             />
-          </label>
-          <label className="grid gap-1">
-            Fin
-            <input
-              type="datetime-local"
-              step={60}
-              className="rounded border bg-white p-2"
-              min={toInput(since)}
-              max={toInput(until)}
-              value={toInput(range.to)}
-              onChange={(e) => e.target.value && applyRange(range.from, Date.parse(e.target.value))}
-            />
-          </label>
-          <label className="grid gap-1">
-            Pas
-            <select
-              className="rounded border bg-white p-2"
-              value={choice}
-              onChange={(e) => setChoice(e.target.value as "auto" | TimelineUnit)}
+          ))}
+          {zoomed && (
+            <button
+              className="rounded px-3 py-2 underline"
+              onClick={() => {
+                setRange({ from: since, to: until });
+                setChoice("auto");
+              }}
             >
-              <option value="auto">Automatique</option>
-              <option value="day">Jour</option>
-              <option value="hour">Heure</option>
-              <option value="minute">Minute</option>
-            </select>
-          </label>
-          <button className="rounded border px-3 py-2" disabled={!zoomed} onClick={zoomOut}>
-            Zoom arrière
-          </button>
-          <button
-            className="rounded border px-3 py-2"
-            disabled={!zoomed}
-            onClick={() => setRange({ from: since, to: until })}
-          >
-            Toute la période
-          </button>
+              Toute la période
+            </button>
+          )}
         </div>
+        <details className="text-sm">
+          <summary className="w-fit cursor-pointer py-2 text-slate-700">
+            Zoom précis à la minute
+          </summary>
+          <p className="mb-2 text-slate-600">
+            Glissez sur la courbe ou saisissez deux horaires (heure locale du navigateur).
+          </p>
+          <div className="flex flex-wrap items-end gap-3 text-sm">
+            <label className="grid gap-1">
+              Début
+              <input
+                type="datetime-local"
+                step={60}
+                className="rounded border bg-white p-2"
+                min={toInput(since)}
+                max={toInput(until)}
+                value={toInput(range.from)}
+                onChange={(e) => e.target.value && applyRange(Date.parse(e.target.value), range.to)}
+              />
+            </label>
+            <label className="grid gap-1">
+              Fin
+              <input
+                type="datetime-local"
+                step={60}
+                className="rounded border bg-white p-2"
+                min={toInput(since)}
+                max={toInput(until)}
+                value={toInput(range.to)}
+                onChange={(e) =>
+                  e.target.value && applyRange(range.from, Date.parse(e.target.value))
+                }
+              />
+            </label>
+            <label className="grid gap-1">
+              Pas
+              <select
+                className="rounded border bg-white p-2"
+                value={choice}
+                onChange={(e) => setChoice(e.target.value as "auto" | TimelineUnit)}
+              >
+                <option value="auto">Automatique</option>
+                <option value="day">Jour</option>
+                <option value="hour">Heure</option>
+                <option value="minute">Minute</option>
+              </select>
+            </label>
+            <button className="rounded border px-3 py-2" disabled={!zoomed} onClick={zoomOut}>
+              Zoom arrière
+            </button>
+          </div>
+        </details>
         {tooFine && (
           <p className="text-sm text-amber-800">
             Trop de points pour un pas à la {unitLabels[choice as TimelineUnit]} : zoomez davantage.
@@ -221,10 +252,12 @@ export function UsageCharts({
                 data={daily}
                 margin={{ top: 10, right: 20, left: 0, bottom: 0 }}
                 onMouseDown={(e) => {
-                  if (typeof e?.activeLabel === "number") setDrag({ a: e.activeLabel, b: e.activeLabel });
+                  if (typeof e?.activeLabel === "number")
+                    setDrag({ a: e.activeLabel, b: e.activeLabel });
                 }}
                 onMouseMove={(e) => {
-                  if (drag && typeof e?.activeLabel === "number") setDrag({ ...drag, b: e.activeLabel });
+                  if (drag && typeof e?.activeLabel === "number")
+                    setDrag({ ...drag, b: e.activeLabel });
                 }}
                 onMouseUp={finishDrag}
                 onMouseLeave={() => setDrag(null)}
