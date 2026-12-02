@@ -8,11 +8,11 @@ const pending = new Map<string, UsageEvent>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 export function usageAllowed() {
-  if (typeof window === "undefined" || navigator.doNotTrack === "1") return false;
+  if (typeof window === "undefined") return false;
   try {
-    return localStorage.getItem(USAGE_CHOICE) === "yes";
+    return localStorage.getItem(USAGE_CHOICE) !== "no";
   } catch {
-    return false;
+    return true;
   }
 }
 

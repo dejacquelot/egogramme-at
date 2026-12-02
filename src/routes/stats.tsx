@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { isAdminEmail } from "@/lib/admin-config";
 import { NavBar } from "@/components/nav-bar";
 import { Button } from "@/components/ui/button";
+import { UsageCharts } from "@/components/usage-charts";
 import { usageLabels } from "@/lib/usage-schema";
 import type { UsagePayload } from "@/lib/usage-aggregate";
 
@@ -237,8 +238,8 @@ function Statistics() {
                     {new Date(payload.activatedAt).toLocaleString("fr-FR")}.
                   </p>
                   <p>
-                    Uniquement les navigateurs ayant accepté le suivi, hors « Ne pas me suivre »,
-                    blocages et échecs réseau. Une session expire après 30 minutes d'inactivité, par
+                    Tous les navigateurs sont comptés par défaut, sauf refus explicite de la mesure
+                    d'audience, blocages et échecs réseau. Une session expire après 30 minutes d'inactivité, par
                     onglet ; ce n'est pas une personne unique. Conservation : 90 jours.
                   </p>
                   {!payload.comparisonComplete && (
@@ -266,6 +267,7 @@ function Statistics() {
                     </div>
                   ))}
                 </section>
+                <UsageCharts metrics={metrics} />
                 <section className="space-y-3">
                   <h2 className="text-xl font-semibold">Les six parcours</h2>
                   <p className="text-sm text-slate-600">

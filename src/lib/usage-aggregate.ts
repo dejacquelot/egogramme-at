@@ -29,6 +29,46 @@ export function aggregateUsage(input: UsageRow[], since: number, until: number) 
     completed: ids(filter(events, "test_completed"), "journey_id"),
     reports: ids(filter(events, "ai_completed"), "report_id"),
     pdf: events.filter((e) => e.kind === "download" && e.format === "pdf").length,
+    downloads: filter(events, "download").length,
+  });
+  const dayKey = new Intl.DateTimeFormat("fr-CA", {
+    timeZone: "Europe/Paris",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const keyOf = (ms: number) => dayKey.format(new Date(ms));
+  const dates: string[] = [];
+  for (let t = Math.max(since, until - 92 * DAY); t < until; t += DAY / 4) {
+    const key = keyOf(t);
+    if (dates[dates.length - 1] !== key) dates.push(key);
+  }
+  if (until > since && dates[dates.length - 1] !== keyOf(until - 1)) dates.push(keyOf(until - 1));
+  const byDay = new Map<string, UsageRow[]>(dates.map((d) => [d, []]));
+  for (const e of period) byDay.get(keyOf(Date.parse(e.created_at)))?.push(e);
+  const dayCounts = (events: UsageRow[], sessions: UsageRow[]) => ({
+    sessions: ids(sessions, "navigation_id"),
+    starts: ids(filter(events, "started"), "journey_id"),
+    completed: ids(filter(events, "test_completed"), "journey_id"),
+    reports: ids(filter(events, "ai_completed"), "report_id"),
+    downloads: filter(events, "download").length,
+  });
+  const daily = dates.map((date) => {
+    const events = byDay.get(date) ?? [];
+    const views = filter(events, "page_view");
+    return {
+      date,
+      scopes: Object.fromEntries([
+        ["all", dayCounts(events, views)],
+        ...JOURNEYS.map((origin) => [
+          origin,
+          dayCounts(
+            events.filter((e) => e.origin === origin),
+            views.filter((e) => e.page === origin),
+          ),
+        ]),
+      ]) as Record<"all" | (typeof JOURNEYS)[number], ReturnType<typeof dayCounts>>,
+    };
   });
   const journeys = JOURNEYS.map((origin) => {
     const events = period.filter((e) => e.origin === origin);
@@ -136,6 +176,7 @@ export function aggregateUsage(input: UsageRow[], since: number, until: number) 
     .sort((a, b) => b.views - a.views);
   return {
     summary: summary(period),
+    daily,
     journeys,
     pages,
     ai,

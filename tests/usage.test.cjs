@@ -109,17 +109,18 @@ test("strict payloads reject personal data, invalid kinds and inconsistent metad
   ])
     assert.equal(usageEventSchema.safeParse(invalid).success, false);
 });
-test("consent, DNT, idempotent progress, restoration and reset", async () => {
+test("tracking by default, opt-out, idempotent progress, restoration and reset", async () => {
   const env = setup(),
     c = env.load("usage-client");
-  c.usageProgress("solo", 60);
-  await c.flushUsage();
-  assert.equal(env.events().length, 0);
-  c.setUsageChoice(true);
   env.context.navigator.doNotTrack = "1";
+  c.usageEmit("page_view");
+  await c.flushUsage();
+  assert.equal(env.events().length, 1);
+  c.setUsageChoice(false);
   c.usageProgress("solo", 60);
   await c.flushUsage();
-  assert.equal(env.events().length, 0);
+  assert.equal(env.events().length, 1);
+  c.setUsageChoice(true);
   env.context.navigator.doNotTrack = "0";
   c.usageProgress("solo", 10);
   c.usageProgress("solo", 10);
@@ -129,7 +130,7 @@ test("consent, DNT, idempotent progress, restoration and reset", async () => {
   assert.equal(env.events().filter((e) => e.kind === "started").length, 1);
   assert.equal(env.events().filter((e) => e.kind === "block_completed").length, 6);
   assert.equal(env.events().filter((e) => e.kind === "test_completed").length, 1);
-  const first = env.events()[0].journey_id;
+  const first = env.events().find((e) => e.kind === "started").journey_id;
   c.usageReset("solo");
   c.usageProgress("solo", 0);
   await c.flushUsage();
@@ -236,6 +237,25 @@ test("cohorts exclude immature starts, do not backfill resumes, and respect snap
   assert.equal(stats.journeys.find((j) => j.origin === "duo").starts, 0);
   const previous = aggregateUsage([start, done], since, until - 9 * DAY);
   assert.equal(previous.summary.completed, 0);
+});
+test("daily series buckets by Paris day and splits journeys", () => {
+  const until = Date.parse("2026-12-02T12:00:00Z"),
+    since = until - 7 * DAY;
+  const lateParis = event("started", "2026-11-30T23:30:00Z", { origin: "duo" });
+  const view = event("page_view", "2026-11-30T10:00:00Z", { page: "duo", origin: "duo" });
+  const pdf = event("download", "2026-11-30T10:05:00Z", { format: "pdf", origin: "solo" });
+  const stats = aggregateUsage([lateParis, view, pdf], since, until);
+  assert.equal(stats.daily.length, 8);
+  assert.equal(stats.daily[0].date, "2026-11-25");
+  assert.equal(stats.daily.at(-1).date, "2026-12-02");
+  const nov30 = stats.daily.find((d) => d.date === "2026-11-30").scopes;
+  const dec1 = stats.daily.find((d) => d.date === "2026-12-01").scopes;
+  assert.equal(nov30.duo.sessions, 1);
+  assert.equal(nov30.duo.starts, 0);
+  assert.equal(dec1.duo.starts, 1);
+  assert.equal(nov30.solo.downloads, 1);
+  assert.equal(nov30.all.downloads, 1);
+  assert.equal(stats.summary.downloads, 1);
 });
 test("AI correlates attempts and excludes outcomes beyond the snapshot", () => {
   const request = event("ai_requested", "2026-11-01T12:00:00Z", {

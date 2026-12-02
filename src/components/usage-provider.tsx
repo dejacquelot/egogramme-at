@@ -37,35 +37,24 @@ export function UsageProvider() {
     if (usageAllowed()) usageEmit("page_view");
   }, [path, choice]);
   if (choice === "loading") return null;
+  const refused = choice === "no";
   return (
-    <aside
-      aria-label="Choix des statistiques"
-      className={`border-t bg-white px-4 py-3 text-sm text-slate-700 ${choice === null || open ? "fixed inset-x-0 bottom-0 z-50 shadow-lg" : ""}`}
-    >
-      {choice === null || open ? (
+    <aside aria-label="Mesure d'audience" className="border-t bg-white px-4 py-3 text-sm text-slate-600">
+      {open ? (
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3">
           <p className="max-w-2xl">
-            Statistiques facultatives : nous comptons les pages, la progression et les exports, sans
-            noms, réponses ou scores. Conservation de 90 jours. Le refus ne change pas le test. Le
-            signal « Ne pas me suivre » est respecté.
+            Mesure d'audience anonyme : nous comptons les pages, la progression et les exports, sans
+            noms, réponses, scores ni adresse IP. Conservation de 90 jours.{" "}
+            {refused ? "Vous l'avez refusée sur ce navigateur." : "Elle est active."}
           </p>
           <button
             className="rounded border px-4 py-2"
             onClick={() => {
-              setUsageChoice(true);
+              setUsageChoice(refused);
               setOpen(false);
             }}
           >
-            Accepter
-          </button>
-          <button
-            className="rounded border px-4 py-2"
-            onClick={() => {
-              setUsageChoice(false);
-              setOpen(false);
-            }}
-          >
-            Refuser
+            {refused ? "Réactiver la mesure" : "Refuser la mesure d'audience"}
           </button>
           <a className="underline" href="/confidentialite">
             Détails
@@ -73,7 +62,7 @@ export function UsageProvider() {
         </div>
       ) : (
         <button className="underline" onClick={() => setOpen(true)}>
-          Préférences statistiques
+          Mesure d'audience
         </button>
       )}
     </aside>

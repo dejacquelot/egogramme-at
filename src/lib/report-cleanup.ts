@@ -15,6 +15,13 @@ const LATEX_ARROWS: [RegExp, string][] = [
   [/\$?\s*\\{1,2}to\b\s*\$?/g, "→"],
 ];
 
+export function normalizeReportHeadings(text: string): string {
+  return text.replace(
+    /^[ \t]*\\?#\\?#[ \t]+(?=Pistes de développement et coaching(?:[ \t]*:?[ \t]*$))/gm,
+    "## ",
+  );
+}
+
 export function cleanLatex(s: string): string {
   let out = s;
   for (const [re, arrow] of LATEX_ARROWS) out = out.replace(re, ` ${arrow} `);

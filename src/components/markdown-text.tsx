@@ -1,7 +1,7 @@
 /** Full Markdown renderer: headings, bold, italic, lists, pipe tables, :::karpman / :::pae blocks. */
 import { parsePaeBlock } from "@/lib/pae";
 import { expandEgoStateAbbreviations } from "@/lib/ego-states";
-import { cleanLatex, isDiagramLine, parseExchanges, readDiagram } from "@/lib/report-cleanup";
+import { cleanLatex, isDiagramLine, normalizeReportHeadings, parseExchanges, readDiagram } from "@/lib/report-cleanup";
 
 export function MarkdownText({ text }: { text: string }) {
   const html = markdownToHtml(text);
@@ -152,7 +152,7 @@ function renderTable(lines: string[]): string {
 
 function markdownToHtml(md: string): string {
   // Normalize line endings (les fences ``` sont gérées dans la boucle principale)
-  md = md.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  md = normalizeReportHeadings(md.replace(/\r\n/g, "\n").replace(/\r/g, "\n"));
 
   const out: string[] = [];
   const lines = md.split("\n");

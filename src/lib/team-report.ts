@@ -3,7 +3,7 @@ import { findUsageReport, usageDownload } from "./usage-client";
 import type { ReportContext } from "./usage-schema";
 import { parsePaeBlock, type PaeInstance } from "@/lib/pae";
 import { expandEgoStateAbbreviations } from "@/lib/ego-states";
-import { cleanLatex, isDiagramLine, parseExchanges, readDiagram } from "@/lib/report-cleanup";
+import { cleanLatex, isDiagramLine, normalizeReportHeadings, parseExchanges, readDiagram } from "@/lib/report-cleanup";
 
 export type CatKey = "PNr" | "PNf" | "A" | "EL" | "EAS" | "EAR";
 export type ReportScores = Record<CatKey, number>;
@@ -94,7 +94,7 @@ function stripMd(s: string) {
 function analysisToBlocks(analysis: string): Block[] {
   const out: Block[] = [];
   // Normalize line endings
-  const text = analysis.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const text = normalizeReportHeadings(analysis.replace(/\r\n/g, "\n").replace(/\r/g, "\n"));
   const lines = text.split("\n");
   let i = 0;
 

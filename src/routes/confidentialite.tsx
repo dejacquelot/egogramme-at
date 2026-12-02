@@ -76,8 +76,8 @@ function Confidentialite() {
               d'information sensible.
             </p>
             <p className="mt-2">
-              <strong>Statistiques facultatives des six parcours</strong> : après votre accord
-              via les préférences statistiques, nous enregistrons les pages consultées sous une
+              <strong>Mesure d'audience des six parcours</strong> : par défaut, à des fins
+              exclusives de mesure d'audience, nous enregistrons les pages consultées sous une
               catégorie normalisée, les démarrages et reprises de séances, le nombre de participants,
               les blocs de dix questions terminés, les fins de test, les demandes IA et leur issue
               et durée, les exports PDF/PNG, le type et l'origine du rapport. Des identifiants
@@ -88,10 +88,10 @@ function Confidentialite() {
               Les événements sont accessibles uniquement à l'administration et supprimés
               quotidiennement lorsqu'ils ont plus de 90 jours.
               Les identifiants locaux expirent après 90 jours ; la session de navigation expire
-              après 30 minutes d'inactivité. Le choix reste modifiable dans « Préférences statistiques »
-              en bas de page. Refuser ou retirer l'accord arrête la collecte et efface ses identifiants
+              après 30 minutes d'inactivité. Vous pouvez vous y opposer à tout moment via « Mesure
+              d'audience » en bas de page. Ce refus arrête la collecte et efface ses identifiants
               locaux, sans supprimer immédiatement les événements déjà transmis, qui expirent
-              selon la même durée. Le signal « Ne pas me suivre » désactive la collecte.
+              selon la même durée.
               Aucun refus ne bloque le test, les rapports ou les téléchargements.
             </p>
           </section>

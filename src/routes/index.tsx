@@ -1061,7 +1061,7 @@ function ResultSection({
       {(analysis || loading) && (
         <div ref={resultRef} className="mt-6 scroll-mt-24 border-t border-border pt-6">
           <h3 className="text-base font-semibold text-foreground">
-            Interprétation clinique de votre égogramme
+            Interprétation de votre égogramme
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">
             Lecture indicative, à visée pédagogique — ne remplace pas un
