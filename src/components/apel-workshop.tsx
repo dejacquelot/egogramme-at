@@ -359,15 +359,15 @@ export function ApelWorkshop({ scout = false, equipe = false, famille = false }:
                 <div className="apel-hero">
                   <div className="apel-hero-text">
                     <h1 ref={titleRef} tabIndex={-1}>
-                      {famille ? "Un moment en famille" : equipe ? "Faire équipe, c'est apprendre à mieux se comprendre" : scout ? "Entre amis au camp, comment fait-on équipe ?" : "Écouter, partager, décider : mieux fonctionner ensemble"}
+                      {famille ? "En famille, on se connaît… mais on peut encore se surprendre !" : equipe ? "Faire équipe, c'est apprendre à mieux se comprendre" : scout ? "Entre amis au camp, comment fait-on équipe ?" : "Écouter, partager, décider : mieux fonctionner ensemble"}
                     </h1>
                     <p>
-                      {famille ? "Autour d’un même écran, découvrez ce qui aide chacun à se sentir écouté. Répondez pour vous, puis choisissez une petite chose à essayer ensemble cette semaine." : equipe ? "Prenez un temps entre collègues pour explorer vos façons de communiquer, de décider et de coopérer. Sur un seul écran, chacun répond pour lui-même avant d'échanger et de découvrir un débrief professionnel." : scout ? "Vous avez déjà encadré des sorties ensemble. Pour préparer la prochaine, prenez un moment avec les parents : comment prenez-vous une décision, demandez-vous du renfort ou passez-vous le relais ?" : "Vous donnez de votre temps pour l'école. Ce questionnaire, fait ensemble sur un seul écran, éclaire la façon dont chacun contribue au bureau."}
+                      {famille ? "Répondez ensemble, partagez vos points de vue et découvrez de nouvelles pistes pour mieux vous comprendre." : equipe ? "Prenez un temps entre collègues pour explorer vos façons de communiquer, de décider et de coopérer. Sur un seul écran, chacun répond pour lui-même avant d'échanger et de découvrir un débrief professionnel." : scout ? "Vous avez déjà encadré des sorties ensemble. Pour préparer la prochaine, prenez un moment avec les parents : comment prenez-vous une décision, demandez-vous du renfort ou passez-vous le relais ?" : "Vous donnez de votre temps pour l'école. Ce questionnaire, fait ensemble sur un seul écran, éclaire la façon dont chacun contribue au bureau."}
                     </p>
                     <ul className="apel-facts">
-                      <li>2 à {limit} membres</li>
-                      <li>60 questions, avec des pauses</li>
-                      <li>{famille ? "Un débrief familial, sans classement" : equipe ? "Un débrief pour chaque membre et l'équipe" : scout ? "Une synthèse entre chefs" : "Aucun prénom conservé"}</li>
+                      <li>{famille ? "Dès 2 participants, sur un même écran" : `2 à ${limit} membres`}</li>
+                      <li>{famille ? "60 questions, ponctuées de pauses" : "60 questions, avec des pauses"}</li>
+                      <li>{famille ? "Un débrief familial pour ouvrir la discussion" : equipe ? "Un débrief pour chaque membre et l'équipe" : scout ? "Une synthèse entre chefs" : "Aucun prénom conservé"}</li>
                     </ul>
                   </div>
                   <figure className="apel-photo">
