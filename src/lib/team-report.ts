@@ -1022,6 +1022,13 @@ export async function downloadTeamReportPdf(input: TeamReportInput) {
   void usageDownload(input.analysis, "collective", "pdf");
 }
 
+export async function downloadFamilyBriefPdf(analysis: string) {
+  const title = "Un moment en famille";
+  const pages = paginate([{ type: "h1", text: title }, ...analysisToBlocks(analysis)], await loadLogo(), title);
+  await canvasesToPdf(pages, `debrief-famille-${new Date().toISOString().slice(0, 10)}`);
+  void usageDownload(analysis, "collective", "pdf");
+}
+
 export async function downloadAgreementsPdf(input: {
   date: string;
   members: string[];

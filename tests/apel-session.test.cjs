@@ -5,7 +5,7 @@ const { test } = require("node:test");
 const ts = require("typescript");
 
 // Only these pure domain modules are transpiled; no browser or server code runs.
-const allowed = new Set(["apel-session.ts", "scout-session.ts", "scout-results.ts", "egogram-scoring.ts", "question-mapping.ts", "equipe-workshop.ts", "ego-states.ts"]);
+const allowed = new Set(["apel-session.ts", "scout-session.ts", "scout-results.ts", "egogram-scoring.ts", "question-mapping.ts", "equipe-workshop.ts", "famille-workshop.ts", "ego-states.ts"]);
 require.extensions[".ts"] = (module, filename) => {
   assert.ok(allowed.has(path.basename(filename)), `Unexpected module: ${filename}`);
   const { outputText } = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
@@ -27,6 +27,22 @@ const { QUESTION_MAPPING } = require("../src/lib/question-mapping.ts");
 const {newScoutSession, scoutChiefs, scoutSessionSchema} = require("../src/lib/scout-session.ts");
 const {scoutResults, chiefMean} = require("../src/lib/scout-results.ts");
 const {newEquipeSession, buildEquipePrompt, EQUIPE_STORAGE_KEY} = require("../src/lib/equipe-workshop.ts");
+
+test("family workshop accepts a blended household and sends no individual data for the debrief", () => {
+  const {newFamilySession, familyBriefSchema} = require("../src/lib/famille-workshop.ts");
+  const s = newFamilySession();
+  assert.deepEqual(s.members.filter(m => m.present).map(m => m.role), ["Père", "Mère", "Enfant 1", "Enfant 2", "Enfant 3"]);
+  for (const role of ["Belle-mère", "Beau-père", "Enfant"]) s.members.push({...newApelMember(role, role), present:true});
+  s.members[2].present = false;
+  const present = s.members.filter(m => m.present);
+  present.forEach(m => { m.name = m.id; m.answers.fill(true); });
+  Object.assign(s, {step:"reports", consent:true, cur:59, completedAt:new Date().toISOString()});
+  assert.ok(apelSessionSchema.safeParse(s).success);
+  const body = {consent:true, average:apelAverage(present)};
+  assert.ok(familyBriefSchema.safeParse(body).success);
+  assert.equal(familyBriefSchema.safeParse({...body, members:present}).success, false);
+  assert.equal(familyBriefSchema.safeParse({...body, consent:false}).success, false);
+});
 
 test("professional workshop starts with three selected members and supports additions and recovery", () => {
   let s = newEquipeSession();

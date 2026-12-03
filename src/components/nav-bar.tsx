@@ -9,6 +9,7 @@ const PUBLIC_LINKS = [
   { to: "/duo", label: "👩‍❤️‍👨 Couple" },
   { to: "/apel", label: "🏛️ Bureau d'association" },
   { to: "/equipe", label: "👥👥 Equipe" },
+  { to: "/famille", label: "🏡 Famille" },
   { to: "/scout", label: "Scouts" },
 ] as const;
 

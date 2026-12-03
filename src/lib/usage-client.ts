@@ -266,7 +266,7 @@ export function usageStoredDownload(
   format: "pdf" | "png",
 ) {
   const marker = url.match(
-    /\/v2-(solo|duo|apel|scout|orientation|equipe|unknown)-(individual|collective|notebook)-([0-9a-f-]{36})\/(?:j-([0-9a-f-]{36})\/)?/,
+    /\/v2-(solo|duo|apel|scout|orientation|equipe|famille|unknown)-(individual|collective|notebook)-([0-9a-f-]{36})\/(?:j-([0-9a-f-]{36})\/)?/,
   );
   usageEmit("download", {
     origin: marker ? (marker[1] as ReportContext["origin"]) : "unknown",

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const JOURNEYS = ["solo", "duo", "apel", "scout", "orientation", "equipe"] as const;
+export const JOURNEYS = ["solo", "duo", "apel", "scout", "orientation", "equipe", "famille"] as const;
 export type Journey = (typeof JOURNEYS)[number];
 export const usageLabels = {
   solo: "Individuel",
@@ -9,6 +9,7 @@ export const usageLabels = {
   scout: "Scouts",
   orientation: "Orientation",
   equipe: "Équipe",
+  famille: "Famille",
   espace: "Mon espace",
   admin: "Administration",
   stats: "Statistiques",

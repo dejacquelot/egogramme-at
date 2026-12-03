@@ -22,6 +22,15 @@ is `src/routes/__root.tsx`.
 
 ## Atelier APEL
 
+### Atelier familial
+
+`/famille/` propose cinq membres cochés et accepte jusqu’à vingt participants.
+Les six pauses invitent à discuter sans afficher les réponses des participants.
+La séance reste dans `egogramme_famille_v1` sur le navigateur partagé. Le service
+de débrief ne reçoit que les six scores moyens et l’accord du groupe. Le PDF
+ne contient que le débrief collectif. Avant publication, appliquer
+`20261203170000_usage_famille.sql` pour autoriser ce parcours dans les statistiques.
+
 ### Atelier professionnel
 
 `/equipe/` réutilise le parcours partagé : trois membres cochés au départ,

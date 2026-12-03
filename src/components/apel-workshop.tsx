@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MarkdownText } from "@/components/markdown-text";
 import { ScoutResultSave } from "@/components/scout-result-save";
 import { QUESTION_VARIANTS } from "@/lib/question-variants";
+import { FAMILY_DISCUSSIONS, FAMILY_MAX, FAMILY_STORAGE_KEY, newFamilySession } from "@/lib/famille-workshop";
 import { streamAnalysis } from "@/lib/stream-client";
 import { usageProgress, usageReset, usageRestore } from "@/lib/usage-client";
 import { EQUIPE_STORAGE_KEY, EQUIPE_DISCUSSIONS, newEquipeSession } from "@/lib/equipe-workshop";
@@ -23,6 +24,7 @@ import {
 } from "@/lib/apel-session";
 import {
   downloadIndividualReportPdf,
+  downloadFamilyBriefPdf,
   downloadTeamReportPdf,
 } from "@/lib/team-report";
 
@@ -65,13 +67,13 @@ function saveSession(session: ApelSession): void {
   }).catch(() => {});
 }
 
-export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolean; equipe?: boolean } = {}) {
-  const initial = equipe ? newEquipeSession : scout ? newScoutSession : newApelSession;
-  const storageKey = equipe ? EQUIPE_STORAGE_KEY : scout ? SCOUT_STORAGE_KEY : APEL_STORAGE_KEY;
-  const workshop = equipe ? "equipe" : scout ? "scout" : "apel";
+export function ApelWorkshop({ scout = false, equipe = false, famille = false }: { scout?: boolean; equipe?: boolean; famille?: boolean } = {}) {
+  const initial = famille ? newFamilySession : equipe ? newEquipeSession : scout ? newScoutSession : newApelSession;
+  const storageKey = famille ? FAMILY_STORAGE_KEY : equipe ? EQUIPE_STORAGE_KEY : scout ? SCOUT_STORAGE_KEY : APEL_STORAGE_KEY;
+  const workshop = famille ? "famille" : equipe ? "equipe" : scout ? "scout" : "apel";
   const schema = scout ? scoutSessionSchema : apelSessionSchema;
-  const limit = scout ? SCOUT_MAX : APEL_MAX_MEMBERS;
-  const questions = equipe ? QUESTION_VARIANTS.default : scout ? QUESTION_VARIANTS.scouts : QUESTION_VARIANTS.ape;
+  const limit = famille ? FAMILY_MAX : scout ? SCOUT_MAX : APEL_MAX_MEMBERS;
+  const questions = famille || equipe ? QUESTION_VARIANTS.default : scout ? QUESTION_VARIANTS.scouts : QUESTION_VARIANTS.ape;
   const [s, setS] = useState<ApelSession>(initial);
   const current = useRef(s);
   const busy = useRef(false);
@@ -137,7 +139,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
   const present = s.members.filter((m) => m.present);
   const collectiveMembers = scout ? scoutChiefs(s.members) : present;
   const allAnswered = present.length >= 2 && present.every((m) => m.answers[s.cur] !== null);
-  const allReports = !!s.collective && present.every((m) => !!m.report);
+  const allReports = !!s.collective && (famille || present.every((m) => !!m.report));
   const activeMember = present.find((m) => m.id === tab);
   const activeReport = tab === "collective" ? s.collective : activeMember?.report;
   const date = new Date(s.completedAt ?? Date.now()).toLocaleDateString("fr-FR", {
@@ -155,7 +157,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
     }
     if (!s.consent || present.length < 2 || present.some((m) => !m.name.trim() || !m.role.trim())) {
       setError(
-        "Sélectionnez au moins deux participants, indiquez leurs prénoms et fonctions, puis confirmez l'accord de tous.",
+        famille ? "Cochez au moins deux personnes, indiquez leur prénom ou surnom et confirmez leur accord." : "Sélectionnez au moins deux participants, indiquez leurs prénoms et fonctions, puis confirmez l'accord de tous.",
       );
       return;
     }
@@ -203,6 +205,14 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
       const validated = schema.parse(current.current);
       if (!["reports", "agreements"].includes(validated.step))
         throw new Error("Terminez d'abord le questionnaire.");
+      if (famille) {
+        setTask("Préparation du débrief familial");
+        const collective = await streamAnalysis("/api/analysis/famille-stream", {
+          consent: validated.consent, average: apelAverage(validated.members.filter(m => m.present)),
+        }, setPartial, { origin: "famille", kind: "collective" });
+        update({ ...current.current, collective });
+        return;
+      }
       for (const member of validated.members.filter((m) => m.present)) {
         if (current.current.members.find((m) => m.id === member.id)?.report) continue;
         setTask(`Rédaction du rapport de ${member.name}`);
@@ -262,7 +272,9 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
     setPdfBusy(true);
     setPdfError("");
     try {
-      if (tab === "collective" && s.collective) {
+      if (famille && s.collective) {
+        await downloadFamilyBriefPdf(s.collective);
+      } else if (tab === "collective" && s.collective) {
         await downloadTeamReportPdf({
           teamName: equipe ? "Membres présents de l'équipe" : scout ? "Chefs présents de la maîtrise" : "Membres présents du bureau APEL",
           average: apelAverage(collectiveMembers),
@@ -312,10 +324,10 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
     <div className="apel">
       <header className="apel-header">
         <div>
-          <span className="apel-brand">{equipe ? "Notre équipe" : scout ? "Notre maîtrise scoute" : "Notre bureau APEL"}</span>
-          <p>{equipe ? "Un moment pour mieux travailler ensemble" : scout ? "Le carnet d’équipe des chefs et des parents" : "Un moment pour votre bureau APEL"}</p>
+          <span className="apel-brand">{famille ? "Notre famille" : equipe ? "Notre équipe" : scout ? "Notre maîtrise scoute" : "Notre bureau APEL"}</span>
+          <p>{famille ? "Un temps pour s’écouter à la maison" : equipe ? "Un moment pour mieux travailler ensemble" : scout ? "Le carnet d’équipe des chefs et des parents" : "Un moment pour votre bureau APEL"}</p>
         </div>
-        {!scout && !equipe && <img src="/apel-logo.png" alt="APEL" width={95} height={68} />}
+        {workshop === "apel" && <img src="/apel-logo.png" alt="APEL" width={95} height={68} />}
       </header>
       <nav className="apel-stages" aria-label="Progression de la séance">
         <ol>
@@ -324,7 +336,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
               <span className="apel-stage-num" aria-hidden="true">
                 {i + 1}
               </span>
-              {stage}
+              {famille && i === 3 ? "Débrief familial" : stage}
             </li>
           ))}
         </ol>
@@ -347,19 +359,19 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                 <div className="apel-hero">
                   <div className="apel-hero-text">
                     <h1 ref={titleRef} tabIndex={-1}>
-                      {equipe ? "Faire équipe, c'est apprendre à mieux se comprendre" : scout ? "Entre amis au camp, comment fait-on équipe ?" : "Écouter, partager, décider : mieux fonctionner ensemble"}
+                      {famille ? "Un moment en famille" : equipe ? "Faire équipe, c'est apprendre à mieux se comprendre" : scout ? "Entre amis au camp, comment fait-on équipe ?" : "Écouter, partager, décider : mieux fonctionner ensemble"}
                     </h1>
                     <p>
-                      {equipe ? "Prenez un temps entre collègues pour explorer vos façons de communiquer, de décider et de coopérer. Sur un seul écran, chacun répond pour lui-même avant d'échanger et de découvrir un débrief professionnel." : scout ? "Vous avez déjà encadré des sorties ensemble. Pour préparer la prochaine, prenez un moment avec les parents : comment prenez-vous une décision, demandez-vous du renfort ou passez-vous le relais ?" : "Vous donnez de votre temps pour l'école. Ce questionnaire, fait ensemble sur un seul écran, éclaire la façon dont chacun contribue au bureau."}
+                      {famille ? "Autour d’un même écran, découvrez ce qui aide chacun à se sentir écouté. Répondez pour vous, puis choisissez une petite chose à essayer ensemble cette semaine." : equipe ? "Prenez un temps entre collègues pour explorer vos façons de communiquer, de décider et de coopérer. Sur un seul écran, chacun répond pour lui-même avant d'échanger et de découvrir un débrief professionnel." : scout ? "Vous avez déjà encadré des sorties ensemble. Pour préparer la prochaine, prenez un moment avec les parents : comment prenez-vous une décision, demandez-vous du renfort ou passez-vous le relais ?" : "Vous donnez de votre temps pour l'école. Ce questionnaire, fait ensemble sur un seul écran, éclaire la façon dont chacun contribue au bureau."}
                     </p>
                     <ul className="apel-facts">
                       <li>2 à {limit} membres</li>
                       <li>60 questions, avec des pauses</li>
-                      <li>{equipe ? "Un débrief pour chaque membre et l'équipe" : scout ? "Une synthèse entre chefs" : "Aucun prénom conservé"}</li>
+                      <li>{famille ? "Un débrief familial, sans classement" : equipe ? "Un débrief pour chaque membre et l'équipe" : scout ? "Une synthèse entre chefs" : "Aucun prénom conservé"}</li>
                     </ul>
                   </div>
                   <figure className="apel-photo">
-                    {equipe ? <img src="/equipe-sommet.jpg" width={1500} height={1000} style={{height:"auto", aspectRatio:"auto"}} alt="Trois personnes encordées célèbrent ensemble leur arrivée au sommet au coucher du soleil." /> : scout ? <img src="/scout-camp-1400.jpg" srcSet="/scout-camp-760.jpg 760w, /scout-camp-1400.jpg 1400w" sizes="(max-width: 720px) 92vw, 540px" width={1400} height={939} style={{height:"auto", aspectRatio:"auto"}} alt="Quatre scouts discutent autour d’une carte et d’un carnet devant les tentes du camp." /> : <>
+                    {famille ? <img src="/famille-repas.jpg" width={1530} height={1020} style={{height:"auto", aspectRatio:"auto"}} alt="Plusieurs générations rient autour d’un repas au jardin." /> : equipe ? <img src="/equipe-sommet.jpg" width={1500} height={1000} style={{height:"auto", aspectRatio:"auto"}} alt="Trois personnes encordées célèbrent ensemble leur arrivée au sommet au coucher du soleil." /> : scout ? <img src="/scout-camp-1400.jpg" srcSet="/scout-camp-760.jpg 760w, /scout-camp-1400.jpg 1400w" sizes="(max-width: 720px) 92vw, 540px" width={1400} height={939} style={{height:"auto", aspectRatio:"auto"}} alt="Quatre scouts discutent autour d’une carte et d’un carnet devant les tentes du camp." /> : <>
                     <img
                       src="/apel-bureau.jpg"
                       srcSet="/apel-bureau-760.jpg 760w, /apel-bureau.jpg 1400w"
@@ -389,19 +401,24 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                 </div>
                 <div className="apel-layout">
                   <section className="apel-sheet">
-                    <h2>{equipe ? "Votre équipe, aujourd'hui" : scout ? "Les chefs et les parents présents" : "Votre bureau, aujourd'hui"}</h2>
+                    <h2>{famille ? "Qui participe aujourd’hui ?" : equipe ? "Votre équipe, aujourd'hui" : scout ? "Les chefs et les parents présents" : "Votre bureau, aujourd'hui"}</h2>
                     <p>Seuls les membres cochés participent au questionnaire.</p>
+                    {famille && <p>Si les phrases sont difficiles à comprendre, laissez la case décochée : un enfant peut participer aux discussions sans faire le test. Personne ne répond à sa place.</p>}
                     <div className="apel-roster">
                       {s.members.map((m, i) => (
                         <div key={m.id} className="apel-person">
                           <input
                             type="checkbox"
                             id={`present-${m.id}`}
-                            aria-label={scout || equipe ? `Présence du participant ${i + 1}` : undefined}
+                            aria-label={famille ? `Participation : ${m.name || m.role}` : scout || equipe ? `Présence du participant ${i + 1}` : undefined}
                             checked={m.present}
                             onChange={(e) => changeMember(m.id, { present: e.target.checked })}
                           />
-                          {scout ? (
+                          {famille ? (
+                            <select aria-label={`Lien familial du membre ${i + 1}`} value={m.role} onChange={e => changeMember(m.id, {role:e.target.value})}>
+                              {[...new Set([m.role, "Père", "Mère", "Belle-mère", "Beau-père", "Enfant", "Autre proche"])].map(role => <option key={role}>{role}</option>)}
+                            </select>
+                          ) : scout ? (
                             <select aria-label={`Rôle du participant ${i + 1}`} value={m.role} onChange={(e) => changeMember(m.id, {role:e.target.value})}><option>Chef</option><option>Parent</option></select>
                           ) : !equipe && i < 6 ? (
                             <label htmlFor={`present-${m.id}`}>{m.role}</label>
@@ -417,7 +434,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                             aria-label={`Prénom : ${m.role}`}
                             type="text"
                             maxLength={80}
-                            placeholder="Prénom"
+                            placeholder={famille ? "Prénom ou surnom" : "Prénom"}
                             value={m.name}
                             disabled={!m.present}
                             onChange={(e) => changeMember(m.id, { name: e.target.value })}
@@ -446,7 +463,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                           members: [
                             ...s.members,
                             {
-                              ...newApelMember(equipe ? "Membre de l'équipe" : scout ? "Chef" : "Autre membre", crypto.randomUUID()),
+                              ...newApelMember(famille ? "Autre proche" : equipe ? "Membre de l'équipe" : scout ? "Chef" : "Autre membre", crypto.randomUUID()),
                               present: true,
                             },
                           ],
@@ -459,7 +476,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                       {s.members.length > limit
                         ? `Les ${s.members.length} membres de cette séance enregistrée sont conservés. Aucun ajout supplémentaire n'est possible.`
                         : `De 2 à ${limit} participants.`}{" "}
-                      Les absents ne sont pas analysés. La fonction ne présume pas de la personnalité.
+                      {famille ? "Vous pouvez ajouter une belle-mère, un beau-père, un enfant ou un autre proche." : "Les absents ne sont pas analysés. La fonction ne présume pas de la personnalité."}
                     </p>
                   </section>
                   <aside className="apel-summary">
@@ -478,8 +495,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                       )}
                     </ul>
                     <p>
-                      <strong>{present.length} participants</strong> · {present.length} rapports
-                      personnels + 1 collectif
+                      <strong>{present.length} participants</strong> · {famille ? "1 débrief familial" : `${present.length} rapports personnels + 1 collectif`}
                       {scout && ` pour la maîtrise (${collectiveMembers.length} chefs présents, hors parents)`}
                     </p>
                     <p className="apel-note">
@@ -493,8 +509,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                         onChange={(e) => update({ ...s, consent: e.target.checked })}
                       />
                       <span>
-                        Nous sommes tous d'accord pour comparer nos réponses pendant les pauses et
-                        générer nos rapports avec l'IA.
+                        {famille ? "Nous avons tous envie de participer et sommes d’accord pour utiliser les scores moyens du groupe pour le débrief IA." : "Nous sommes tous d'accord pour comparer nos réponses pendant les pauses et générer nos rapports avec l'IA."}
                       </span>
                     </label>
                     {scout && <label className="apel-consent">
@@ -507,7 +522,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                     <button type="button" className="apel-btn" onClick={start}>
                       Commencer avec ce groupe →
                     </button>
-                    <p className="apel-note">
+                    {famille ? <p className="apel-note">Les prénoms et les réponses restent dans ce navigateur. Seuls les scores moyens sont transmis pour le débrief. Sur un appareil partagé, pensez à effacer la séance après usage.</p> : <><p className="apel-note">
                       Les prénoms, fonctions et réponses des présents sont transmis au service
                       d'analyse IA lors de la génération. La séance reste sauvegardée dans ce
                       navigateur, séparément des parcours solo et duo.
@@ -515,7 +530,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                     <p className="apel-note">
                       Sur cet écran partagé, les participants peuvent voir les rapports personnels.
                       Ils ne sont ni envoyés automatiquement ni ajoutés à Mon Espace.
-                    </p>
+                    </p></>}
                     {equipe && <p className="apel-note">La participation est volontaire. Ce support de dialogue ne doit pas servir au recrutement, au classement ou à l'évaluation professionnelle. Les réponses et rapports restent dans ce navigateur jusqu'à l'effacement de la séance ; aucun résultat n'est ajouté aux séances APEL ou à l'administration.</p>}
                   </aside>
                 </div>
@@ -537,9 +552,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                   {questions[s.cur]}
                 </h1>
                 <p className="apel-note">
-                  Chacun répond pour lui-même. Une fois validée, la réponse est masquée jusqu'à la
-                  pause. Ce masquage visuel n'est pas une protection d'accès sur un appareil
-                  partagé.
+                  {famille ? "Chacun répond pour soi. Deux personnes peuvent vivre le même moment différemment. Les réponses individuelles ne seront pas affichées pendant la pause." : "Chacun répond pour lui-même. Une fois validée, la réponse est masquée jusqu'à la pause."} Ce masquage visuel n'est pas une protection d'accès sur un appareil partagé.
                 </p>
                 <div className="apel-answers">
                   {present.map((m) => (
@@ -626,7 +639,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                     }}
                   >
                     {(s.cur + 1) % APEL_BLOCK === 0
-                      ? "Découvrir nos réponses →"
+                      ? (famille ? "Faire une pause ensemble →" : "Découvrir nos réponses →")
                       : "Question suivante →"}
                   </button>
                 </div>
@@ -649,7 +662,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                     réponse : une différence peut devenir un point de départ pour se comprendre.
                   </p>
                 </div>
-                {Array.from(
+                {!famille && Array.from(
                   { length: APEL_BLOCK },
                   (_, offset) => s.cur - APEL_BLOCK + 1 + offset,
                 ).map((i) => {
@@ -671,8 +684,9 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                   );
                 })}
                 <div className="apel-discussion">
-                  <h2>{equipe ? "Une question pour votre équipe" : scout ? "Autour du feu" : "Une question pour votre bureau"}</h2>
-                  <p>{(equipe ? EQUIPE_DISCUSSIONS : scout ? SCOUT_DISCUSSIONS : DISCUSSIONS)[Math.floor(s.cur / APEL_BLOCK)]}</p>
+                  <h2>{famille ? "Autour de la table" : equipe ? "Une question pour votre équipe" : scout ? "Autour du feu" : "Une question pour votre bureau"}</h2>
+                  <p>{(famille ? FAMILY_DISCUSSIONS : equipe ? EQUIPE_DISCUSSIONS : scout ? SCOUT_DISCUSSIONS : DISCUSSIONS)[Math.floor(s.cur / APEL_BLOCK)]}</p>
+                  {famille && <p>Chacun peut raconter un exemple, écouter ou passer son tour.</p>}
                 </div>
                 <div className="apel-actions">
                   <button
@@ -681,7 +695,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                     onClick={() => update(continueApelPause(s))}
                   >
                     {s.cur === APEL_TOTAL - 1
-                      ? "Passer aux rapports →"
+                      ? (famille ? "Passer au débrief familial →" : "Passer aux rapports →")
                       : "Continuer le questionnaire →"}
                   </button>
                 </div>
@@ -692,7 +706,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
               <section className="apel-narrow">
                 <div className="apel-intro">
                   <h1 ref={titleRef} tabIndex={-1}>
-                    {equipe ? "Votre équipe, autrement" : scout ? "Votre maîtrise, autrement" : "Votre bureau, autrement"}
+                    {famille ? "Votre débrief en famille" : equipe ? "Votre équipe, autrement" : scout ? "Votre maîtrise, autrement" : "Votre bureau, autrement"}
                   </h1>
                   <p>
                     Les 60 questions sont terminées. Ce regard porte uniquement sur{" "}
@@ -702,17 +716,17 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                 {scout && s.scoutAdminId && <ScoutResultSave key={s.scoutAdminId} session={s} />}
                 {!allReports && (
                   <div className="apel-sheet">
-                    <h2>Vos rapports personnalisés</h2>
-                    <p>
+                    <h2>{famille ? "Une idée à essayer cette semaine" : "Vos rapports personnalisés"}</h2>
+                    {famille ? <p>Le débrief propose une piste à discuter, sans nommer ni comparer les personnes.</p> : <p>
                       {present.filter((m) => m.report).length} rapport(s) personnel(s) sur{" "}
                       {present.length} disponibles. Rapport collectif :{" "}
                       {s.collective ? "disponible" : "à générer"}.
-                    </p>
-                    <p className="apel-note">
+                    </p>}
+                    {!famille && <p className="apel-note">
                       Les analyses sont générées l'une après l'autre. Cela peut prendre plusieurs
                       minutes. Gardez cette page ouverte. En cas d'erreur, seuls les rapports
                       manquants seront relancés.
-                    </p>
+                    </p>}
                     <button
                       type="button"
                       className="apel-btn"
@@ -721,7 +735,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                     >
                       {running
                         ? "Génération en cours…"
-                        : error
+                        : famille ? "Générer le débrief familial" : error
                           ? "Reprendre les rapports manquants"
                           : "Générer nos rapports avec l'IA"}
                     </button>
@@ -739,7 +753,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                 )}
                 {(s.collective || present.some((m) => m.report)) && (
                   <>
-                    <div className="apel-tabs" aria-label="Choisir le rapport">
+                    {!famille && <div className="apel-tabs" aria-label="Choisir le rapport">
                       <button
                         type="button"
                         aria-pressed={tab === "collective"}
@@ -759,12 +773,12 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                           {m.name} · {m.role}
                         </button>
                       ))}
-                    </div>
+                    </div>}
                     {activeReport ? (
                       <article className="apel-sheet">
                         <h2>
                           {tab === "collective"
-                            ? (scout ? "La dynamique des chefs présents" : "La dynamique des membres présents")
+                            ? (famille ? "Des pistes pour la maison" : scout ? "La dynamique des chefs présents" : "La dynamique des membres présents")
                             : `Le profil de ${activeMember?.name}`}
                         </h2>
                         <p className="apel-note">
@@ -786,14 +800,14 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
                   </>
                 )}
                 <div className="apel-discussion">
-                  <h2>{equipe ? "Partager cet atelier avec une autre équipe" : scout ? "Partager cet atelier avec une autre maîtrise" : "Un moment à proposer à un autre bureau ?"}</h2>
+                  <h2>{famille ? "Proposer cet atelier à une autre famille" : equipe ? "Partager cet atelier avec une autre équipe" : scout ? "Partager cet atelier avec une autre maîtrise" : "Un moment à proposer à un autre bureau ?"}</h2>
                   <p>Partagez le parcours, sans vos réponses ni vos rapports.</p>
                   <button
                     type="button"
                     className="apel-btn secondary"
                     onClick={() => void shareLink()}
                   >
-                    {copied ? "Lien copié" : equipe ? "Copier le lien du test en équipe" : scout ? "Copier le lien du parcours scout" : "Copier le lien du test APEL"}
+                    {copied ? "Lien copié" : famille ? "Copier le lien du parcours famille" : equipe ? "Copier le lien du test en équipe" : scout ? "Copier le lien du parcours scout" : "Copier le lien du test APEL"}
                   </button>
                 </div>
               </section>
@@ -813,7 +827,7 @@ export function ApelWorkshop({ scout = false, equipe = false }: { scout?: boolea
       </main>
       <footer className="apel-footer">
         Un support de dialogue, pas un diagnostic ni une évaluation des compétences. Page
-        indépendante, {equipe ? "pour les équipes de travail, sans usage d'évaluation RH." : scout ? "sans affiliation officielle à un mouvement scout." : "sans affiliation officielle à l'APEL."}{" "}
+        indépendante, {famille ? "pour échanger en famille, sans étiqueter personne." : equipe ? "pour les équipes de travail, sans usage d'évaluation RH." : scout ? "sans affiliation officielle à un mouvement scout." : "sans affiliation officielle à l'APEL."}{" "}
         <a href="/confidentialite">Confidentialité</a>
       </footer>
     </div>
