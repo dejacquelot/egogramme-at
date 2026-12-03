@@ -416,7 +416,7 @@ export function ApelWorkshop({ scout = false, equipe = false, famille = false }:
                           />
                           {famille ? (
                             <select aria-label={`Lien familial du membre ${i + 1}`} value={m.role} onChange={e => changeMember(m.id, {role:e.target.value})}>
-                              {[...new Set([m.role, "Père", "Mère", "Belle-mère", "Beau-père", "Enfant", "Autre proche"])].map(role => <option key={role}>{role}</option>)}
+                              {[...new Set([m.role, "Père", "Mère", "Belle-mère", "Beau-père", "Grand-mère", "Grand-père", "Enfant", "Belle-fille", "Gendre", "Autre proche"])].map(role => <option key={role}>{role}</option>)}
                             </select>
                           ) : scout ? (
                             <select aria-label={`Rôle du participant ${i + 1}`} value={m.role} onChange={(e) => changeMember(m.id, {role:e.target.value})}><option>Chef</option><option>Parent</option></select>
